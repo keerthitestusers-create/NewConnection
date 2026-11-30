@@ -260,6 +260,7 @@ input[readonly]{background:#f3f6fc;border-style:dashed}
 .okbox .big{background:linear-gradient(135deg,#19b37f,#12805c)}
 .so{border:1px solid #c7d2fe;background:linear-gradient(135deg,#eef2ff,#f7f5ff)}
 .panel{background:#f8faff;border-color:#dfe6f6}
+select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;cursor:not-allowed;opacity:1}
 .panel.decl{background:#fffaf0;border-color:#f3d9a4}
 .panel.decl h3 .req{margin-left:2px}
 .decl-list{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.55;color:var(--ink)}
@@ -433,10 +434,11 @@ const NATURE=["Renovations","Welding","Advertisements /Hoardings","Borewell digg
 const MSB_TYPES=["Domestic - LT1","Educational Institutions - LT2","Commercial - LT3","Industrial - LT5","Electric Vehicle Charging - LT6C"];
 const VOLTS=["230 V","440 V"], PHASES=["Single Phase","Three Phase"];
 /* Highest load allowed on Single Phase */
-const SINGLE_PHASE_MAX_KW=7;
-/* Loads above this are given Three Phase by default */
-const THREE_PHASE_DEFAULT_KW=7;
+const SINGLE_PHASE_MAX_KW=5;
+/* Loads above this are fixed to Three Phase (Required Phase can't be changed) */
+const THREE_PHASE_DEFAULT_KW=5;
 const wantsThree=kw=>+kw>THREE_PHASE_DEFAULT_KW;
+const phaseHint=kw=>wantsThree(kw)?`🔒 Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW.`:`Up to ${SINGLE_PHASE_MAX_KW} kW: choose Single or Three Phase. Above ${THREE_PHASE_DEFAULT_KW} kW it is fixed to Three Phase.`;
 const phaseMsg=(phase,kw)=>phase==="Single Phase"&&+kw>SINGLE_PHASE_MAX_KW?`Single Phase is for loads up to ${SINGLE_PHASE_MAX_KW} kW. Choose Three Phase for ${+kw} kW.`:null;
 /* Option lists not shown in the document: sample values, marked in the UI */
 /* Karnataka districts */
@@ -813,7 +815,7 @@ const miscDefs=()=>[
  F("loadKw","Requested Load for Main Application","number",{req:1,im:"decimal",unit:"kW",conv:"hp",ph:"0",check:vLoad,hint:()=>"Enter in kW; the HP value is shown alongside (1 HP = 0.746 kW)."+(S.appType==="LT"?" LT: up to 50 kW.":S.appType==="HT"?" HT/EHT: above 50 kW.":"")}),
  /* Total Load: read-only, from the requested load (MC/MSB: sum of the connection rows in step 5) */
  F("totalLoad","Total Load","ro",{value:()=>totalLoadText(),ph:"Filled from the requested load",hint:totalLoadHint}),
- F("phase","Required Phase","select",{req:1,options:PHASES,check:v=>phaseMsg(v,S.f.loadKw),hint:()=>wantsThree(S.f.loadKw)&&S.f.phase==="Three Phase"?`Three Phase selected by default for loads above ${THREE_PHASE_DEFAULT_KW} kW.`:`Single Phase: up to ${SINGLE_PHASE_MAX_KW} kW.`}),
+ F("phase","Required Phase","select",{req:1,options:PHASES,dis:()=>wantsThree(S.f.loadKw),check:v=>phaseMsg(v,S.f.loadKw),hint:()=>phaseHint(S.f.loadKw)}),
  /* Fixed by the phase, not editable: Three Phase 440 V, Single Phase 230 V */
  F("volt","Required Voltage","ro",{value:()=>(S.f.volt=voltFor(S.f.phase)),ph:"Set from the Required Phase",hint:"Three Phase: 440 V · Single Phase: 230 V"})];
 const voltFor=ph=>ph==="Three Phase"?"440 V":ph==="Single Phase"?"230 V":"";
@@ -971,7 +973,7 @@ function rLocation(){
     <label class="full" style="display:flex;gap:6px;align-items:center"><input type="radio" name="primary" data-act="primary" data-i="${i}" ${S.primary===i?"checked":""} ${dis} aria-label="Primary connection row ${i+1}"><span class="lbl" style="display:inline">Primary</span></label>
     <div class="full"><span class="lbl">Connection Type *</span><select data-c="type" data-i="${i}" aria-label="Connection Type" ${dis}>${opt(MSB_TYPES,c.type)}</select></div>
     <div><span class="lbl">Load in KW *</span><input type="number" min="0" step="any" inputmode="decimal" data-c="load" data-i="${i}" value="${esc(c.load)}" aria-label="Load in KW" ${lkC?"readonly":""}><span class="hpline" id="convc_${i}">${convText("hp",c.load)}</span></div>
-    <div><span class="lbl">Phase *</span><select data-c="phase" data-i="${i}" aria-label="Phase" ${dis}>${opt(PHASES,c.phase)}</select><span class="hpline">${c.phase?"Voltage: "+voltFor(c.phase):""}</span></div>
+    <div><span class="lbl">Phase *</span><select data-c="phase" data-i="${i}" aria-label="Phase" ${dis||(wantsThree(c.load)?"disabled":"")} ${wantsThree(c.load)?`title="Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW"`:""}>${opt(PHASES,c.phase)}</select><span class="hpline">${c.phase?"Voltage: "+voltFor(c.phase):""}</span></div>
     <div><span class="lbl">Same details</span><input type="number" min="1" inputmode="numeric" data-c="count" data-i="${i}" value="${esc(c.count)}" placeholder="1" aria-label="No. of connections with same details" ${lkC?"readonly":""}></div>
     <div style="text-align:right">${lkC?"":`<button class="btn sm" data-act="delConn" data-i="${i}" aria-label="Delete row ${i+1}" ${S.conns.length<2?"disabled":""}>✕</button>`}</div></div>`).join("");
   return top+`<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockBadge:""}</span>
@@ -1299,9 +1301,11 @@ main.addEventListener("paste",e=>{const t=e.target,k=t.dataset&&t.dataset.k;if(!
   t.dispatchEvent(new Event("input",{bubbles:true}));});
 main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   if(t.dataset.c!==undefined){S.conns[+t.dataset.i][t.dataset.c]=t.value;clearErr(t);if(t.dataset.c==="load"){const h=document.getElementById("convc_"+t.dataset.i);if(h)h.textContent=convText("hp",t.value);
-      /* load above 7 kW: Three Phase by default for this row */
-      const c=S.conns[+t.dataset.i];if(wantsThree(t.value)&&c.phase!=="Three Phase"){c.phase="Three Phase";c.volt=voltFor(c.phase);UI.phaseAuto=true;
-        const row=t.closest(".rrow"),ps=row&&row.querySelector('select[data-c="phase"]');if(ps){ps.value="Three Phase";const hl=ps.parentElement.querySelector(".hpline");if(hl)hl.textContent="Voltage: "+c.volt;}}}
+      /* load above 5 kW: this row is fixed to Three Phase */
+      const c=S.conns[+t.dataset.i],w=wantsThree(t.value),row=t.closest(".rrow"),ps=row&&row.querySelector('select[data-c="phase"]');
+      if(w&&c.phase!=="Three Phase"){c.phase="Three Phase";c.volt=voltFor(c.phase);UI.phaseAuto=true;
+        if(ps){ps.value="Three Phase";const hl=ps.parentElement.querySelector(".hpline");if(hl)hl.textContent="Voltage: "+c.volt;}}
+      if(ps&&!tempLocked("conns")&&ps.disabled!==w){ps.disabled=w;ps.title=w?`Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW`:"";UI.phaseAuto=true;}}
     {const a=$("#f_msbLoad"),b=$("#f_msbCount");if(a){a.value=msbLoad()?msbLoad()+" kW":"";const h=a.closest(".field").querySelector(".hint");if(h)h.textContent=msbLoad()?hp(msbLoad()):"Load × no. of connections, for all rows";}if(b)b.value=String(msbCount());}
     return save();}
   if(!k||["checkbox","radio","file"].includes(t.type)||t.tagName==="SELECT")return;
@@ -1309,9 +1313,11 @@ main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   if(k==="pan"||(k==="idNum"&&S.f.idType==="PAN")){const c=t.value.replace(/\s/g,"").toUpperCase();if(c!==t.value){const p=t.selectionStart-(t.value.slice(0,t.selectionStart).match(/\s/g)||[]).length;t.value=c;t.setSelectionRange(p,p);}}
   S.f[k]=t.value;clearErr(t);
   if(k==="loadKw"){const tl=$("#f_totalLoad");if(tl){tl.value=totalLoadText();const h=tl.closest(".field").querySelector(".hint");if(h)h.textContent=totalLoadHint();}}
-  /* load above 7 kW: Three Phase by default (Voltage follows) */
-  if(k==="loadKw"&&wantsThree(t.value)&&S.f.phase!=="Three Phase"){S.f.phase="Three Phase";S.f.volt=voltFor(S.f.phase);UI.phaseAuto=true;
-    const p=$("#f_phase");if(p){p.value="Three Phase";clearErr(p);}const v=$("#f_volt");if(v)v.value=S.f.volt;}
+  /* load above 5 kW: Required Phase fixed to Three Phase (Voltage follows); at or below 5 kW it can be chosen */
+  if(k==="loadKw"){const w=wantsThree(t.value),p=$("#f_phase");
+    if(w&&S.f.phase!=="Three Phase"){S.f.phase="Three Phase";S.f.volt=voltFor(S.f.phase);UI.phaseAuto=true;
+      if(p){p.value="Three Phase";clearErr(p);}const v=$("#f_volt");if(v)v.value=S.f.volt;}
+    if(p&&!tempLocked("phase")&&p.disabled!==w){p.disabled=w;UI.phaseAuto=true;const h=p.closest(".field").querySelector(".hint");if(h)h.textContent=phaseHint(t.value);}}
   if(k==="otp"&&/^\d{6}$/.test(t.value))clearErr(t);
   if(k==="lat"||k==="lng"){const h=t.closest(".field").querySelector(".hint");if(h)h.textContent=coordHint(k);}
   const cv=document.getElementById("conv_"+k);if(cv)cv.textContent=convText(cv.dataset.conv,t.value);
