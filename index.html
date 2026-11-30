@@ -260,6 +260,13 @@ input[readonly]{background:#f3f6fc;border-style:dashed}
 .okbox .big{background:linear-gradient(135deg,#19b37f,#12805c)}
 .so{border:1px solid #c7d2fe;background:linear-gradient(135deg,#eef2ff,#f7f5ff)}
 .panel{background:#f8faff;border-color:#dfe6f6}
+.panel.est{background:#f6fbf7;border-color:#cfe8d6}
+.esttab{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid #dfe6f6;border-radius:10px;overflow:hidden}
+.esttab th,.esttab td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef1f7;vertical-align:top}
+.esttab thead th{background:#f3f6fc;font-size:12.5px;color:var(--ink2)}
+.esttab .num{text-align:right;white-space:nowrap}
+.esttab tfoot td{font-weight:700;background:#eef7f0;border-bottom:0}
+@media (max-width:560px){.esttab td.hint,.esttab th:nth-child(2){display:none}}
 .panel.geo{background:linear-gradient(135deg,#fff8e8,#fffdf7);border-color:#f8dca0}
 .panel.geo h3::before{content:"📍 "}
 .svc{background:#f8faff;border-color:#dfe6f6}
@@ -595,7 +602,7 @@ function tempRecord(id){
     s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",
     lat:"13.046000 N",lng:"77.548000 E",stilt:"No",floors:"3",area:"150",areaU:"m²",
     billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",nature:"Construction",
-    phase:"Three Phase",volt:"440 V",siteArea:"220",siteAreaU:"m²",powerType:"Sample option 1",
+    phase:"Three Phase",volt:"440 V",siteArea:"220",siteAreaU:"m²",powerType:"Light & Heat",
     lecName:"Ravi Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",
     c_country:"India",c_state:"Karnataka",c_pin:"560013",c_district:"Bengaluru Urban",c_taluk:"Bengaluru North",c_city:"Bengaluru",c_a1:"No. 12, 3rd Cross, HMT Layout",c_a2:"Near Jalahalli Cross"};
   if(S.appType==="HT"){f.psr="Industrial - HT2a";f.loadKw="75";}
@@ -771,7 +778,7 @@ const premiseDefs=()=>[
  F("premise","Premise Location","select",{req:1,options:PREMISES,wide:1}),
  F("ptid","Property Tax ID (SAS Application No.)","text",{req:1,max:30,check:vCode("Property Tax ID",5,30),show:()=>isBBMP()&&!S.f.noPtid}),
  F("noPtid","I do not have PTID","check",{show:isBBMP}),
- F("ptidAlt","Alternatives of PTID of BBMP","select",{req:1,options:SAMPLE,tbd:1,show:()=>isBBMP()&&S.f.noPtid}),
+ F("ptidAlt","Alternatives of PTID of BBMP","select",{req:1,options:["Authorization by BBMP (for Street Vendors. Etc.)","Any other Govt.Agency authorization","Registered Sale Deed Number and Date proving Ownership","Others"],wide:1,show:()=>isBBMP()&&S.f.noPtid}),
  F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid})];
 /* Sub Division is fetched from Latitude/Longitude (read-only) and fills the Division.
    Only when the point is outside the mapped area can the applicant choose it. */
@@ -799,11 +806,16 @@ const miscDefs=()=>[
  F("funding","Funding Agency","select",{options:SAMPLE,tbd:1}),
  F("nature","Nature of Business","select",{req:1,options:NATURE}),
  F("loadKw","Requested Load for Main Application","number",{req:1,im:"decimal",unit:"kW",conv:"hp",ph:"0",check:vLoad,hint:()=>"Enter in kW; the HP value is shown alongside (1 HP = 0.746 kW)."+(S.appType==="LT"?" LT: up to 50 kW.":S.appType==="HT"?" HT/EHT: above 50 kW.":"")}),
+ /* Total Load: read-only, from the requested load (MC/MSB: sum of the connection rows in step 5) */
+ F("totalLoad","Total Load","ro",{value:()=>totalLoadText(),ph:"Filled from the requested load",hint:totalLoadHint}),
  F("phase","Required Phase","select",{req:1,options:PHASES,check:v=>phaseMsg(v,S.f.loadKw),hint:()=>wantsThree(S.f.loadKw)&&S.f.phase==="Three Phase"?`Three Phase selected by default for loads above ${THREE_PHASE_DEFAULT_KW} kW.`:`Single Phase: up to ${SINGLE_PHASE_MAX_KW} kW.`}),
  /* Fixed by the phase, not editable: Three Phase 440 V, Single Phase 230 V */
  F("volt","Required Voltage","ro",{value:()=>(S.f.volt=voltFor(S.f.phase)),ph:"Set from the Required Phase",hint:"Three Phase: 440 V · Single Phase: 230 V"})];
 const voltFor=ph=>ph==="Three Phase"?"440 V":ph==="Single Phase"?"230 V":"";
 const totalLoad=()=>{const t=+S.f.loadKw||0;return t?String(+t.toFixed(2)):"";};
+const totalLoadKw=()=>isMSB()?msbLoad():totalLoad();
+const totalLoadText=()=>{const t=totalLoadKw();return t?t+" kW":"";};
+const totalLoadHint=()=>{const t=totalLoadKw();return t?hp(t):isMSB()?"Sum of the connection rows in step 5":"";};
 const latDefs=()=>[
  /* Taken from the geo-tagged photo (read-only then); typed only if the photo has no location */
  F("lat","Latitude","text",{req:1,ph:"12.9758 N",ro:()=>S.f.geoPhotoState==="ok",check:coordCheck("lat"),hint:()=>(S.f.geoPhotoState==="ok"?"From the geo-tagged photo · ":"")+coordHint("lat")}),
@@ -837,7 +849,7 @@ const misc2Defs=()=>[
  F("siteType","Site Type","text",{max:40,check:vText(40)}),F("ownType","Ownership Type","text",{max:40,check:vText(40)}),
  F("siteArea","Area of Site","number",{req:1,im:"decimal",area:1,ph:"0",check:v=>vArea("Site area","siteArea")(v)||builtVsSite(),hint:"Choose m² or sq ft; the other unit is shown alongside."}),
  F("waterSrc","If IP Set Water Source","text",{max:40,check:vText(40)}),
- F("powerType","Type Of Power","select",{req:1,options:SAMPLE,tbd:1}),
+ F("powerType","Type Of Power","select",{req:1,options:["Motive","Lighting","Light & Heat"]}),
  F("taxPayer","Is an Income Tax/Professional Tax payer/Employee of State Government Central Board/University/Aided Education institutions","radio",{options:["NO","YES"],wide:1}),
  F("licObtained","License/Permit Obtained","radio",{options:["NO","YES"]}),
  F("boardInst","Board/University/Aided Educational Institute","radio",{options:["NO","YES"]}),
@@ -993,6 +1005,25 @@ function thumbUrl(k){const f=files[k];if(!f||!IMG_EXT.includes(extOf(f)))return 
   if(!thumbs[k]||thumbs[k].file!==f){if(thumbs[k])URL.revokeObjectURL(thumbs[k].url);thumbs[k]={file:f,url:URL.createObjectURL(f)};}return thumbs[k].url;}
 const docName=k=>(DOCS.find(d=>d.k===k)||{}).name||(k==="ptidDoc"?"Alternative of PTID document":k);
 const thumbBtn=k=>{const f=files[k],u=thumbUrl(k);return `<button type="button" class="thumb" data-act="viewDoc" data-k="${k}" aria-label="View ${esc(docName(k))}">${u?`<img src="${u}" alt="">`:`<span>${esc(extOf(f).toUpperCase())}</span>`}</button>`;};
+/* ---------- Estimated charges (shown before Submit) ----------
+   SAMPLE rates per kW of total load, set so 10 kW gives the figures in the current portal
+   (₹25 + ₹8,220 + ₹7,000 + ₹4,550 = ₹19,795). Replace with the rates in the tariff order. */
+const CHARGE_RATES={regFee:25,isdPerKw:822,addlSlcPerKw:700,slcPerKw:455};
+const inr=n=>"₹"+n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+function estimate(){const kw=+totalLoadKw()||0;if(!kw)return null;const n=isMSB()?msbCount():1,R=CHARGE_RATES;
+  const rows=[["Registration Fee",R.regFee*n,isMSB()?`${inr(R.regFee)} × ${n} connection${n>1?"s":""}`:""],
+    ["Initial Security Deposit",R.isdPerKw*kw,`${inr(R.isdPerKw)} per kW × ${kw} kW`],
+    ["Additional Service Line Charges",R.addlSlcPerKw*kw,`${inr(R.addlSlcPerKw)} per kW × ${kw} kW`],
+    ["Service Line Charges",R.slcPerKw*kw,`${inr(R.slcPerKw)} per kW × ${kw} kW`]].map(([t,a,b])=>[t,Math.round(a*100)/100,b]);
+  return {kw,rows,total:rows.reduce((s,r)=>s+r[1],0)};}
+function rEstimate(after){const e=estimate();
+  if(!e)return `<div class="panel est"><h3>💰 Estimated charges</h3><p class="note" style="margin:0">Enter the Requested Load in step 7${isMSB()?" (or the connection rows in step 5)":""} to see the estimated charges.</p></div>`;
+  return `<div class="panel est"><h3>💰 Estimated charges <span class="tbd">sample rates</span></h3>
+   <p class="note" style="margin:0 0 8px">For a total load of <b>${e.kw} kW</b>. ${after?"Pay the New Connection fee within 7 working days.":"Review these charges before you submit. After submission, the fee must be paid within 7 working days."}</p>
+   <table class="esttab"><thead><tr><th>Type of charge</th><th>Basis</th><th class="num">Amount</th></tr></thead><tbody>
+   ${e.rows.map(r=>`<tr><td>${r[0]}</td><td class="hint">${r[2]}</td><td class="num">${inr(r[1])}</td></tr>`).join("")}
+   </tbody><tfoot><tr><td colspan="2">Total Charges</td><td class="num">${inr(e.total)}</td></tr></tfoot></table>
+   <p class="hint" style="margin:8px 0 0">Estimate only. The final amount is confirmed by BESCOM after inspection.</p></div>`;}
 function rDocs(){
   const total=Object.values(files).reduce((a,f)=>a+(f?f.size:0),0);
   const pct=Math.min(100,total/MAX_BYTES*100);
@@ -1009,7 +1040,8 @@ function rDocs(){
   ${(()=>{const up=Object.keys(files).filter(k=>files[k]);if(!up.length)return "";
     return `<div class="upl"><h4 class="minih">Uploaded documents (${up.length})</h4><ul class="ulist">${up.map(k=>`<li>${thumbBtn(k)}
       <div style="min-width:0"><b>${esc(docName(k))}</b><div class="hint">${esc(files[k].name)} · ${(files[k].size/1024).toFixed(0)} KB</div></div>
-      <button class="btn sm view" data-act="viewDoc" data-k="${k}">👁 View</button></li>`).join("")}</ul></div>`;})()}`;
+      <button class="btn sm view" data-act="viewDoc" data-k="${k}">👁 View</button></li>`).join("")}</ul></div>`;})()}
+  ${rEstimate(false)}`;
 }
 
 /* ---------- Sections table ---------- */
@@ -1111,6 +1143,7 @@ function renderDone(){
   $(".layout").innerHTML=`<div style="grid-column:1/-1;max-width:640px;margin:20px auto;width:100%;padding:0 12px"><div class="done-card" role="status">
    <div class="big" aria-hidden="true">✓</div><h2 style="margin:0">Application submitted</h2><p class="note">Keep your application number for tracking.</p>
    <dl class="kv"><dt>Application No</dt><dd>${a.no}</dd><dt>Submitted</dt><dd>${a.at}</dd><dt>Connection</dt><dd>${esc(a.path)}</dd><dt>Applicant</dt><dd>${esc(a.name)}</dd>${a.so?`<dt>Section Office</dt><dd>${esc(a.so)}</dd><dt>Sub Division</dt><dd>${esc(a.sd)}</dd>`:""}</dl>
+   <div style="text-align:left">${rEstimate(true)}</div>
    <div class="sf" style="justify-content:center"><button class="btn" onclick="window.print()">Print</button><button class="btn pri" data-act="startOver">Start a new application</button></div></div></div>`;
 }
 
@@ -1259,6 +1292,7 @@ main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   /* PAN: no spaces allowed, letters in capitals */
   if(k==="pan"||(k==="idNum"&&S.f.idType==="PAN")){const c=t.value.replace(/\s/g,"").toUpperCase();if(c!==t.value){const p=t.selectionStart-(t.value.slice(0,t.selectionStart).match(/\s/g)||[]).length;t.value=c;t.setSelectionRange(p,p);}}
   S.f[k]=t.value;clearErr(t);
+  if(k==="loadKw"){const tl=$("#f_totalLoad");if(tl){tl.value=totalLoadText();const h=tl.closest(".field").querySelector(".hint");if(h)h.textContent=totalLoadHint();}}
   /* load above 7 kW: Three Phase by default (Voltage follows) */
   if(k==="loadKw"&&wantsThree(t.value)&&S.f.phase!=="Three Phase"){S.f.phase="Three Phase";S.f.volt=voltFor(S.f.phase);UI.phaseAuto=true;
     const p=$("#f_phase");if(p){p.value="Three Phase";clearErr(p);}const v=$("#f_volt");if(v)v.value=S.f.volt;}
