@@ -260,6 +260,11 @@ input[readonly]{background:#f3f6fc;border-style:dashed}
 .okbox .big{background:linear-gradient(135deg,#19b37f,#12805c)}
 .so{border:1px solid #c7d2fe;background:linear-gradient(135deg,#eef2ff,#f7f5ff)}
 .panel{background:#f8faff;border-color:#dfe6f6}
+.panel.decl{background:#fffaf0;border-color:#f3d9a4}
+.panel.decl h3 .req{margin-left:2px}
+.decl-list{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.55;color:var(--ink)}
+.decl-list li{margin-bottom:6px}
+.panel.decl .check{background:#fff;border:1px solid #f3d9a4;border-radius:10px;padding:10px 12px}
 .panel.est{background:#f6fbf7;border-color:#cfe8d6}
 .esttab{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid #dfe6f6;border-radius:10px;overflow:hidden}
 .esttab th,.esttab td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef1f7;vertical-align:top}
@@ -1041,7 +1046,17 @@ function rDocs(){
     return `<div class="upl"><h4 class="minih">Uploaded documents (${up.length})</h4><ul class="ulist">${up.map(k=>`<li>${thumbBtn(k)}
       <div style="min-width:0"><b>${esc(docName(k))}</b><div class="hint">${esc(files[k].name)} · ${(files[k].size/1024).toFixed(0)} KB</div></div>
       <button class="btn sm view" data-act="viewDoc" data-k="${k}">👁 View</button></li>`).join("")}</ul></div>`;})()}
-  ${rEstimate(false)}`;
+  ${rEstimate(false)}
+  ${rDeclaration()}`;
+}
+/* Declaration: must be accepted before Submit */
+const DECL_TEXT=["I/We hereby declare that all the details furnished in this application and the documents uploaded are true and correct to the best of my/our knowledge.",
+  "I/We acknowledge that if, on inspection or at any later time, the installation or any of the details are found to be not in accordance with the details given in this application, BESCOM may reject the application and/or disconnect the power supply without further notice, and I/we shall be liable for the consequences as per the applicable regulations."];
+function rDeclaration(){
+  return `<div class="panel decl" data-field="declare"><h3>📝 Declaration<span class="req">*</span></h3>
+   <ol class="decl-list">${DECL_TEXT.map(t=>`<li>${t}</li>`).join("")}</ol>
+   <label class="check"><input type="checkbox" id="f_declare" data-k="declare" ${S.f.declare?"checked":""}><span><b>I/We have read and agree to the above declaration.</b></span></label>
+   <div class="err"></div></div>`;
 }
 
 /* ---------- Sections table ---------- */
@@ -1094,7 +1109,8 @@ function vDocs(){const e=[];const miss=DOCS.filter(d=>d.req&&!files[d.k]);
   if(miss.length)e.push(["docs","Upload: "+miss.map(d=>d.name).join(", ")+"."]);
   DOCS.forEach(d=>{const f=files[d.k];const m=f&&fileProblem(f,d.k);if(m)e.push(["docs",`${d.name}: ${m}`]);});
   const total=Object.values(files).reduce((a,f)=>a+(f?f.size:0),0);
-  if(total>MAX_BYTES)e.push(["docs","Total upload size is over 4 MB. Remove or compress a file."]);return e;}
+  if(total>MAX_BYTES)e.push(["docs","Total upload size is over 4 MB. Remove or compress a file."]);
+  if(!S.f.declare)e.push(["declare","Read the declaration and tick the box to agree before submitting."]);return e;}
 const validate=i=>SECS[i].defs?checkDefs(SECS[i].defs()):SECS[i].v();
 
 /* ---------- Rendering ---------- */
