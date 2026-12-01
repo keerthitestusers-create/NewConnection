@@ -261,6 +261,22 @@ input[readonly]{background:#f3f6fc;border-style:dashed}
 .so{border:1px solid #c7d2fe;background:linear-gradient(135deg,#eef2ff,#f7f5ff)}
 .panel{background:#f8faff;border-color:#dfe6f6}
 select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;cursor:not-allowed;opacity:1}
+.decl1{margin-top:14px}
+.decl1 .check{background:#fffaf0;border:1px solid #f3d9a4;border-radius:10px;padding:10px 12px}
+.dlink{color:var(--acc-ink);font-weight:700;text-decoration:underline}
+.distq{margin-top:14px;padding:12px 14px;border:1px solid #f3d9a4;background:#fffaf0;border-radius:var(--r)}
+.distq .grid{margin:0}
+.needl{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+.panel.need{background:#f8faff;margin-bottom:16px}
+.rvw{display:grid;gap:10px}
+.rcard{border:1px solid #dfe6f6;border-radius:12px;padding:10px 14px;background:#fff}
+.rcard.rbad{border-color:#f3c2c2;background:#fff8f8}
+.rch{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.rch .btn{margin-left:auto}
+.tag.warn{background:#fdecec;color:#a32d2d;font-size:11px;padding:2px 8px;border-radius:20px}
+.rdl{display:grid;grid-template-columns:minmax(140px,38%) 1fr;gap:4px 12px;margin:0;font-size:13.5px}
+.rdl dt{color:var(--ink2)}.rdl dd{margin:0;word-break:break-word}
+@media (max-width:560px){.rdl{grid-template-columns:1fr}.rdl dd{margin-bottom:4px}}
 .panel.decl{background:#fffaf0;border-color:#f3d9a4}
 .panel.decl h3 .req{margin-left:2px}
 .decl-list{margin:0 0 12px;padding-left:20px;font-size:14px;line-height:1.55;color:var(--ink)}
@@ -493,11 +509,11 @@ const SECTION_GEO={"ABBIGERE OMU":[13.073,77.523],"BEML OMU":[13.035,77.530],"JA
 const GEO_RADIUS_KM=8;
 const divisionOf=sd=>sd?(sd[0]==="C"?"Division C (sample)":"Division E (sample)"):"";
 const soNo=sec=>{if(!sec)return "";const sd=S.f.subdiv||"";const list=secOptions();return "SO-"+sd.split(" ")[0]+"-"+String(Math.max(1,list.indexOf(sec)+1)).padStart(2,"0");};
-const STEP_NAMES=["eKYC","Application type","Temporary / Permanent","Personal Details","Power Supply Required at (Address)","Contact Address","Miscellaneous Details 1","LEC Details","Miscellaneous Details 2","Document Upload"];
+const STEP_NAMES=["eKYC","Application Details","Personal Details","Power Supply Required at (Address)","Contact Address","Miscellaneous Details 1","LEC Details","Miscellaneous Details 2","Document Upload","Review & Submit"];
 /* Section positions used by code (building details and the geo-tagged photo live inside the applicant & address step) */
 /* Shorter names for the arrow step bar (full names are used in each step heading) */
-const STEP_SHORT=["eKYC","Application Type","Temp / Permanent","Personal Details","Supply Address","Contact Address","Misc. Details 1","LEC Details","Misc. Details 2","Documents"];
-const SEC_APPL=3, SEC_LOC=4, SEC_CONTACT=5, SEC_MISC=6, SEC_DOCS=9;
+const STEP_SHORT=["eKYC","Application","Personal Details","Supply Address","Contact Address","Misc. Details 1","LEC Details","Misc. Details 2","Documents","Review"];
+const SEC_APP=1, SEC_APPL=2, SEC_LOC=3, SEC_CONTACT=4, SEC_MISC=5, SEC_DOCS=8, SEC_REVIEW=9;
 
 /* ---------- State ---------- */
 const NOSAVE=["aadhaar","otp"];
@@ -607,7 +623,7 @@ function tempRecord(id){
   const name=(S.ekyc&&S.ekyc.name)||"Demo Applicant";
   const f={applicantName:name,gender:"Male",email:"applicant@example.com",phType:"Mobile",phone:"9845012345",idType:"PAN",idNum:"ABCDE1234F",
     s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",
-    lat:"13.046000 N",lng:"77.548000 E",stilt:"No",floors:"3",area:"150",areaU:"m²",
+    lat:"13.046000 N",lng:"77.548000 E",far1km:"No",stilt:"No",floors:"3",area:"150",areaU:"m²",
     billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",nature:"Construction",
     phase:"Three Phase",volt:"440 V",siteArea:"220",siteAreaU:"m²",powerType:"Light & Heat",
     lecName:"Ravi Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",
@@ -711,9 +727,9 @@ const vArea=(label,k)=>v=>{const m=vNum(label,0.01,100000000)(v);if(m)return m;c
 const m2Of=k=>{const v=+S.f[k];if(!(v>0))return NaN;return (S.f[k+"U"]||"m²")==="m²"?v:v/SQFT;};
 /* Built-up area can't be more than site area × number of floors */
 const builtVsSite=()=>{const b=m2Of("area"),s=m2Of("siteArea"),n=parseInt(S.f.floors);if(isNaN(b)||isNaN(s)||!(n>0))return null;
-  const cap=s*n;return b>cap*1.0001?`Total built up area (${+b.toFixed(2)} m², step 5) is more than Site area × floors (${+s.toFixed(2)} m² × ${n} = ${+cap.toFixed(2)} m²). Check both areas and the number of floors.`:null;};
-const vLoad=v=>vNum("Load",0.01,100000)(v)||(S.appType==="LT"&&+v>50?"LT is for loads up to 50 kW (67 HP). Choose HT/EHT in step 2 for a higher load."
-  :S.appType==="HT"&&+v<=50?"HT/EHT is for loads above 50 kW (67 HP). Choose LT in step 2 for a lower load.":null);
+  const cap=s*n;return b>cap*1.0001?`Total built up area (${+b.toFixed(2)} m², in Power Supply Required at) is more than Site area × floors (${+s.toFixed(2)} m² × ${n} = ${+cap.toFixed(2)} m²). Check both areas and the number of floors.`:null;};
+const vLoad=v=>vNum("Load",0.01,100000)(v)||(S.appType==="LT"&&+v>50?"LT is for loads up to 50 kW (67 HP). Choose HT/EHT in Application Details for a higher load."
+  :S.appType==="HT"&&+v<=50?"HT/EHT is for loads above 50 kW (67 HP). Choose LT in Application Details for a lower load.":null);
 const vOthers=v=>{const parts=v.split(",").map(x=>x.trim());if(parts.some(x=>!x))return "Remove the empty name between commas.";
   for(const p of parts){const m=vName(2,60)(p);if(m)return `"${p}": ${m}`;if(S.f.applicantName&&p.toLowerCase()===S.f.applicantName.toLowerCase())return "Don't enter the eKYC-verified name here.";}
   return new Set(parts.map(x=>x.toLowerCase())).size<parts.length?"A name is repeated.":null;};
@@ -822,7 +838,7 @@ const voltFor=ph=>ph==="Three Phase"?"440 V":ph==="Single Phase"?"230 V":"";
 const totalLoad=()=>{const t=+S.f.loadKw||0;return t?String(+t.toFixed(2)):"";};
 const totalLoadKw=()=>isMSB()?msbLoad():totalLoad();
 const totalLoadText=()=>{const t=totalLoadKw();return t?t+" kW":"";};
-const totalLoadHint=()=>{const t=totalLoadKw();return t?hp(t):isMSB()?"Sum of the connection rows in step 5":"";};
+const totalLoadHint=()=>{const t=totalLoadKw();return t?hp(t):isMSB()?"Sum of the connection rows in Power Supply Required at":"";};
 const latDefs=()=>[
  /* Taken from the geo-tagged photo (read-only then); typed only if the photo has no location */
  F("lat","Latitude","text",{req:1,ph:"12.9758 N",ro:()=>S.f.geoPhotoState==="ok",check:coordCheck("lat"),hint:()=>(S.f.geoPhotoState==="ok"?"From the geo-tagged photo · ":"")+coordHint("lat")}),
@@ -882,6 +898,13 @@ const personDefs=()=>{const B=S.holder==="Business";return[
    hint:"Mobile, or landline with STD code."})];};
 
 /* ---------- Section renderers ---------- */
+/* Documents to keep ready, shown before the applicant starts */
+function rDocsNeeded(){
+  return `<div class="panel need" style="margin-top:0"><h3>📂 Documents required</h3>
+   <p class="note" style="margin:0 0 8px">Keep these ready before you start. Allowed types: JPG, PDF, BMP, TIF, GIF. Maximum total size: 4 MB.</p>
+   <ul class="needl">${DOCS.map(d=>`<li><b>${esc(d.name)}</b>${d.req?'<span class="req">*</span>':' <span class="hint">(optional)</span>'}<div class="hint">${esc(d.what)}</div></li>`).join("")}
+    <li><b>Alternative of PTID</b> <span class="hint">(only for BBMP premises without a Property Tax ID)</span><div class="hint">Authorization by BBMP, other Govt. agency authorization, or registered sale deed.</div></li></ul></div>`;
+}
 function rEkyc(){
   if(S.ekyc)return `<div class="okbox"><div class="big" aria-hidden="true">✓</div><div><h3>eKYC Verification Completed</h3><dl class="kv"><dt>Verified By</dt><dd>${esc(S.ekyc.name)}</dd><dt>Date &amp; Time</dt><dd>${esc(S.ekyc.at)}</dd></dl></div></div>`;
   if(!S.ekycOpen)return `<p class="note">Verify your identity with Aadhaar e-KYC to start the application. Your name is filled in from e-KYC.</p><div class="sf" style="justify-content:flex-start"><button class="btn pri" data-act="openEkyc">Verify Identity</button></div>`;
@@ -946,15 +969,25 @@ function rTerm(){
   if(S.term==="Permanent")h+=tempPanel("If you already have a temporary connection, enter its ID to bring its details across. Otherwise, skip.");
   return h;
 }
-function rPersonal(){
+/* Application Details: application type, Temporary / Permanent and Business / Personal in one step */
+function rApp(){
+  let h=rType();
+  if(!S.appType)return h;
+  h+=`<h3 class="subh"><span>👤</span>Business / Personal</h3>${rHolder()}`;
+  h+=`<h3 class="subh"><span>⏳</span>Temporary / Permanent</h3>${rTerm()}`;
+  return h;
+}
+function vApp(){if(!S.appType)return [["appType","Choose an application type."]];return vTerm();}
+function rHolder(){
   const lk=!!S.tempDetails;
   /* Business / Personal as choice cards, like Temporary / Permanent */
   const opts=[["Business","For a company, firm, trust or other organisation."],["Personal","For an individual applicant."]];
-  const cards=`<div class="field" data-field="holder" style="margin-bottom:16px"><span class="flabel">Select Business or Personal<span class="req">*</span></span>
+  const cards=`<div class="field" data-field="holder"><span class="flabel">Select Business or Personal<span class="req">*</span></span>
    <div class="choice">${opts.map(([t,s])=>`<button type="button" class="copt ${S.holder===t?"sel":""}" data-act="pickHolder" data-v="${t}" aria-pressed="${S.holder===t}" ${lk&&S.holder!==t?"disabled":""}><b>${t}</b><span>${s}</span></button>`).join("")}</div><div class="err"></div></div>`;
-  return cards+grid(personDefs());
+  return cards;
 }
-function rLocation(){
+function rPersonal(){return grid(personDefs());}
+function rLocation(part){
   const gp=files.geoPhoto, st=S.f.geoPhotoState;
   const geo=`<div class="panel geo" data-field="geoPhoto" style="margin-top:0"><h3>Upload the geo-tagged building photo</h3>
     <p class="note" style="margin:0 0 10px">Take or choose a photo of the building with location turned on. Latitude and Longitude are read from the photo, and the Sub Division and Section Office are found from them.</p>
@@ -967,7 +1000,8 @@ function rLocation(){
     <dl class="kv"><dt>Section Office</dt><dd>${esc(S.f.section)}</dd><dt>SO No.</dt><dd>${esc(soNo(S.f.section))} <span class="tbd">sample</span></dd><dt>Sub Division</dt><dd>${esc(S.f.subdiv)}</dd><dt>Division</dt><dd>${esc(divisionOf(S.f.subdiv))}</dd></dl>
     <div class="hint" style="margin-top:6px">Quote the SO No. when you contact or visit the Section Office.</div></div>`:"";
   const top=geo+grid(latDefs())+(S.f.geoMsg?`<div class="banner warn">${esc(S.f.geoMsg)}</div>`:"")+grid(officeDefs())+so;
-  if(!isMSB())return top;
+  if(part==="top")return top;
+  if(!isMSB())return "";
   const lkC=tempLocked("conns"),dis=lkC?"disabled":"";
   const rows=S.conns.map((c,i)=>`<div class="rrow" data-row="${i}">
     <label class="full" style="display:flex;gap:6px;align-items:center"><input type="radio" name="primary" data-act="primary" data-i="${i}" ${S.primary===i?"checked":""} ${dis} aria-label="Primary connection row ${i+1}"><span class="lbl" style="display:inline">Primary</span></label>
@@ -976,7 +1010,7 @@ function rLocation(){
     <div><span class="lbl">Phase *</span><select data-c="phase" data-i="${i}" aria-label="Phase" ${dis||(wantsThree(c.load)?"disabled":"")} ${wantsThree(c.load)?`title="Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW"`:""}>${opt(PHASES,c.phase)}</select><span class="hpline">${c.phase?"Voltage: "+voltFor(c.phase):""}</span></div>
     <div><span class="lbl">Same details</span><input type="number" min="1" inputmode="numeric" data-c="count" data-i="${i}" value="${esc(c.count)}" placeholder="1" aria-label="No. of connections with same details" ${lkC?"readonly":""}></div>
     <div style="text-align:right">${lkC?"":`<button class="btn sm" data-act="delConn" data-i="${i}" aria-label="Delete row ${i+1}" ${S.conns.length<2?"disabled":""}>✕</button>`}</div></div>`).join("");
-  return top+`<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockBadge:""}</span>
+  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockBadge:""}</span>
    <div class="rows conn"><div class="rhead"><span>Primary</span><span>Connection Type *</span><span>Load in KW *</span><span>Phase *</span><span>No. with same details</span><span></span></div>${rows}</div>
    <div class="err"></div></div>${lkC?"":`<div class="sf" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addConn">+ Add connection</button></div>`}`+grid([billingDef(),...msbTotalDefs(),rebateDef()]);
 }
@@ -996,8 +1030,8 @@ function meterNeeds(){
 function rMeter(){
   const billing=S.f.billing||"Postpaid", sec=S.f.section;
   let body;
-  if(!sec)body=`<p class="note" style="margin:0">Fill in the location in step 5 to check meter stock at your Section Office.</p>`;
-  else if(!meterNeeds().length)body=`<p class="note" style="margin:0">Select the ${isMSB()?"phase for each connection in step 5":"Required Phase"} to check meter stock.</p>`;
+  if(!sec)body=`<p class="note" style="margin:0">Fill in the location in Power Supply Required at to check meter stock at your Section Office.</p>`;
+  else if(!meterNeeds().length)body=`<p class="note" style="margin:0">Select the ${isMSB()?"phase for each connection in Power Supply Required at":"Required Phase"} to check meter stock.</p>`;
   else body=meterNeeds().map(({phase,n})=>{const st=meterStock(sec,phase,billing);
     return `<div class="mrow"><div><b>${esc(phase)} meter</b> <span class="hint">(${esc(billing)})${n>1?` × ${n} needed`:""}</span></div>
       <dl class="kv"><dt>Meter availability</dt><dd>${st.available?`<span class="mbadge ok">✓ Available · ${st.qty} in stock</span>`:`<span class="mbadge no">Not in stock</span>`}</dd>
@@ -1024,7 +1058,7 @@ function estimate(){const kw=+totalLoadKw()||0;if(!kw)return null;const n=isMSB(
     ["Service Line Charges",R.slcPerKw*kw,`${inr(R.slcPerKw)} per kW × ${kw} kW`]].map(([t,a,b])=>[t,Math.round(a*100)/100,b]);
   return {kw,rows,total:rows.reduce((s,r)=>s+r[1],0)};}
 function rEstimate(after){const e=estimate();
-  if(!e)return `<div class="panel est"><h3>💰 Estimated charges</h3><p class="note" style="margin:0">Enter the Requested Load in step 7${isMSB()?" (or the connection rows in step 5)":""} to see the estimated charges.</p></div>`;
+  if(!e)return `<div class="panel est"><h3>💰 Estimated charges</h3><p class="note" style="margin:0">Enter the Requested Load in Miscellaneous Details 1${isMSB()?" (or the connection rows in Power Supply Required at)":""} to see the estimated charges.</p></div>`;
   return `<div class="panel est"><h3>💰 Estimated charges <span class="tbd">sample rates</span></h3>
    <p class="note" style="margin:0 0 8px">For a total load of <b>${e.kw} kW</b>. ${after?"Pay the New Connection fee within 7 working days.":"Review these charges before you submit. After submission, the fee must be paid within 7 working days."}</p>
    <table class="esttab"><thead><tr><th>Type of charge</th><th>Basis</th><th class="num">Amount</th></tr></thead><tbody>
@@ -1048,31 +1082,56 @@ function rDocs(){
     return `<div class="upl"><h4 class="minih">Uploaded documents (${up.length})</h4><ul class="ulist">${up.map(k=>`<li>${thumbBtn(k)}
       <div style="min-width:0"><b>${esc(docName(k))}</b><div class="hint">${esc(files[k].name)} · ${(files[k].size/1024).toFixed(0)} KB</div></div>
       <button class="btn sm view" data-act="viewDoc" data-k="${k}">👁 View</button></li>`).join("")}</ul></div>`;})()}
-  ${rEstimate(false)}
-  ${rDeclaration()}`;
+`;
 }
 /* Declaration: must be accepted before Submit */
 const DECL_TEXT=["I/We hereby declare that all the details furnished in this application and the documents uploaded are true and correct to the best of my/our knowledge.",
   "I/We acknowledge that if, on inspection or at any later time, the installation or any of the details are found to be not in accordance with the details given in this application, BESCOM may reject the application and/or disconnect the power supply without further notice, and I/we shall be liable for the consequences as per the applicable regulations."];
 function rDeclaration(){
-  return `<div class="panel decl" data-field="declare"><h3>📝 Declaration<span class="req">*</span></h3>
-   <ol class="decl-list">${DECL_TEXT.map(t=>`<li>${t}</li>`).join("")}</ol>
-   <label class="check"><input type="checkbox" id="f_declare" data-k="declare" ${S.f.declare?"checked":""}><span><b>I/We have read and agree to the above declaration.</b></span></label>
-   <div class="err"></div></div>`;
+  return `<div class="field wide decl1" data-field="declare"><label class="check"><input type="checkbox" id="f_declare" data-k="declare" ${S.f.declare?"checked":""}>
+   <span>I/We have read and agree to the <a href="#" class="dlink" data-act="openDecl">Declaration</a>.<span class="req">*</span></span></label><div class="err"></div></div>`;
+}
+/* ---------- Review & Submit ---------- */
+const plain=h=>String(h).replace(/<[^>]*>/g,"").replace(/\*$/,"").trim();
+function reviewRows(defs){return defs.filter(d=>!(d.show&&!d.show())&&d.type!=="file").map(d=>{
+  let v=d.type==="ro"?val(d.value):S.f[d.k];
+  if(d.type==="check")v=S.f[d.k]?"Yes":"";
+  else if(v!==undefined&&v!==""&&d.area)v=areaText(d.k);
+  else if(v!==undefined&&v!==""&&d.unit&&d.type!=="ro")v=v+" "+d.unit;
+  return [plain(d.label),v===undefined||v===""?"":String(v)];}).filter(r=>r[1]);}
+function rReview(){
+  const conns=isMSB()?S.conns.map((c,i)=>[`Connection ${i+1}${S.primary===i?" (primary)":""}`,[c.type,c.load?c.load+" kW":"",c.phase,c.count?"× "+c.count:""].filter(Boolean).join(" · ")]):[];
+  const cards=[
+   [0,[["Verified by",S.ekyc?S.ekyc.name:""],["Date and time",S.ekyc?S.ekyc.at:""]].filter(r=>r[1])],
+   [SEC_APP,[["Application type",typeLabel()],["Business / Personal",S.holder],["Connection",S.term],["Temporary Account Id",S.tempDetails?S.f.tempId:S.tempSkipped?"Skipped":""]].filter(r=>r[1])],
+   [SEC_APPL,reviewRows(personDefs())],
+   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),distDef(),...supplyDefs(),...buildingDefs()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs(),rebateDef()]):[])]],
+   [SEC_CONTACT,S.f.c_same?[["Contact address","Same as the supply address"]]:reviewRows(corrDefs())],
+   [SEC_MISC,reviewRows(miscDefs())],
+   [6,reviewRows(lecDefs())],
+   [7,reviewRows(misc2Defs())],
+   [SEC_DOCS,DOCS.map(d=>[d.name,files[d.k]?files[d.k].name:""]).filter(r=>r[1])]];
+  const bad=i=>i<SEC_REVIEW&&validate(i).length;
+  return `<p class="note" style="margin-top:0">Check your answers. Select <b>Change</b> to correct anything before you submit.</p>
+   <div class="rvw">${cards.map(([i,rows])=>`<div class="rcard ${bad(i)?"rbad":""}"><div class="rch"><b>${esc(STEP_NAMES[i])}</b>
+     ${bad(i)?`<span class="tag warn">Incomplete</span>`:""}<button type="button" class="btn sm" data-act="step" data-i="${i}">Change</button></div>
+     ${rows.length?`<dl class="rdl">${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`:`<p class="hint" style="margin:0">Nothing entered.</p>`}</div>`).join("")}</div>
+   ${rEstimate(false)}
+   ${rDeclaration()}`;
 }
 
 /* ---------- Sections table ---------- */
 const SECS=[
- {r:rEkyc,v:()=>S.ekyc?[]:[["","Complete eKYC verification first."]],sum:()=>S.ekyc?`Verified · ${S.ekyc.name}`:""},
- {r:rType,v:()=>S.appType?[]:[["appType","Choose an application type."]],sum:typeLabel},
- {r:rTerm,v:vTerm,sum:()=>[S.term,S.tempDetails?"Temp ID "+S.f.tempId:""].filter(Boolean).join(" · ")},
+ {r:()=>rDocsNeeded()+rEkyc(),v:()=>S.ekyc?[]:[["","Complete eKYC verification first."]],sum:()=>S.ekyc?`Verified · ${S.ekyc.name}`:""},
+ {r:rApp,v:vApp,sum:()=>[typeLabel(),S.term,S.holder,S.tempDetails?"Temp ID "+S.f.tempId:""].filter(Boolean).join(" · ")},
  {r:rPersonalStep,v:vPersonal,sum:()=>[S.holder==="Business"?S.f.company:S.f.applicantName,S.f.email].filter(Boolean).join(" · ")},
  {r:rSupply,v:vSupply,sum:()=>[[S.f.s_taluk,S.f.s_district,S.f.s_pin].filter(Boolean).join(", "),S.f.section?`${S.f.section} (${soNo(S.f.section)})`:""].filter(Boolean).join(" · ")},
  {r:rContact,v:()=>checkDefs(corrDefs()),sum:()=>S.f.c_same?"Same as supply address":[S.f.c_a1,S.f.c_city,S.f.c_state].filter(Boolean).join(", ")},
  {r:()=>grid(miscDefs())+rMeter(),v:()=>checkDefs(miscDefs()),sum:()=>[isMSB()?"":LABEL(S.f.psr),totalLoad()?totalLoad()+" KW":""].filter(Boolean).join(" · ")},
  {defs:lecDefs,optional:1,sum:()=>S.f.lecName||"Not provided"},
  {defs:misc2Defs,sum:()=>S.f.siteArea?`Site area ${areaText("siteArea")}`:""},
- {r:rDocs,v:vDocs,btn:"Submit",sum:()=>`${DOCS.filter(d=>files[d.k]).length} of ${DOCS.length} uploaded`}];
+ {r:rDocs,v:vDocs,sum:()=>`${DOCS.filter(d=>files[d.k]).length} of ${DOCS.length} uploaded`},
+ {r:rReview,v:()=>S.f.declare?[]:[["declare","Tick the box to agree to the Declaration before submitting."]],sum:()=>S.f.declare?"Declaration accepted":""}];
 
 function vTerm(){const e=[];
   if(isMSB()){if(!S.tempDetails&&!S.tempSkipped)e.push(["tempId","Enter a Temporary Account Id and select Get Details, or select Skip."]);return e;}
@@ -1081,14 +1140,18 @@ function vTerm(){const e=[];
 function vPersonal(){const e=checkDefs(personDefs());
   return e;}
 /* One section: personal details, power supply address, contact address */
-/* Step 4: Personal Details */
-function rPersonalStep(){return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Only the Phone Number and Contact Address can be changed. To edit everything, go back to step 3 and select Skip.</div>`:""}${rPersonal()}`;}
-/* Step 5: Power Supply Required at (Address), with building details and the geo-tagged photo */
-function vSupply(){return [...checkDefs(supplyDefs()),...vLocation()];}
+/* Personal Details */
+function rPersonalStep(){return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Only the Phone Number and Contact Address can be changed. To edit everything, go back to Application Details and select Skip.</div>`:""}${rPersonal()}`;}
+/* Power Supply Required at (Address): geo-tagged photo first, then distance to the line, address, building details (and MC/MSB connections) */
+const distDef=()=>F("far1km","Is the service location greater than 1 km from the nearest electric line?","radio",{req:1,wide:1,options:["Yes","No"],
+  hint:"<b>Yes</b> – the nearest electric line is more than 1 km from the premises where supply is required. <b>No</b> – it is less than 1 km away."});
+function vSupply(){return [...checkDefs([distDef()]),...checkDefs(supplyDefs()),...vLocation()];}
 function rSupply(){
-  return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Only the Phone Number and Contact Address can be changed. To edit everything, go back to step 3 and select Skip.</div>`:""}${grid(supplyDefs())}
+  return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Only the Phone Number and Contact Address can be changed. To edit everything, go back to Application Details and select Skip.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📷</span>Geo-Tagged Building Photo</h3><div class="locwrap">${rLocation("top")}</div>
+   <div class="distq">${grid([distDef()])}</div>
+   <h3 class="subh"><span>⚡</span>Power Supply Required at (Address)</h3>${grid(supplyDefs())}
    <h3 class="subh"><span>🏢</span>Building Details</h3>${grid(buildingDefs())}
-   <h3 class="subh"><span>📷</span>Geo-Tagged Building Photo</h3><div class="locwrap">${rLocation()}</div>`;
+   ${isMSB()?`<h3 class="subh"><span>🔌</span>Connections</h3>${rLocation("conns")}`:""}`;
 }
 /* Contact Address is its own step, right after the applicant and address step */
 function rContact(){
@@ -1111,8 +1174,7 @@ function vDocs(){const e=[];const miss=DOCS.filter(d=>d.req&&!files[d.k]);
   if(miss.length)e.push(["docs","Upload: "+miss.map(d=>d.name).join(", ")+"."]);
   DOCS.forEach(d=>{const f=files[d.k];const m=f&&fileProblem(f,d.k);if(m)e.push(["docs",`${d.name}: ${m}`]);});
   const total=Object.values(files).reduce((a,f)=>a+(f?f.size:0),0);
-  if(total>MAX_BYTES)e.push(["docs","Total upload size is over 4 MB. Remove or compress a file."]);
-  if(!S.f.declare)e.push(["declare","Read the declaration and tick the box to agree before submitting."]);return e;}
+  if(total>MAX_BYTES)e.push(["docs","Total upload size is over 4 MB. Remove or compress a file."]);return e;}
 const validate=i=>SECS[i].defs?checkDefs(SECS[i].defs()):SECS[i].v();
 
 /* ---------- Rendering ---------- */
@@ -1133,8 +1195,8 @@ function stepperHTML(){
   const n=SECS.length;
   return `<nav class="stepper" aria-label="Application steps"><div class="sbar" aria-hidden="true"><i style="width:${S.step/(n-1)*100}%"></i></div><ol>${STEP_NAMES.map((nm,i)=>{const dn=isDone(i),cur=i===S.step;
     return `<li class="${cur?"cur":""} ${dn?"done":""}"><button type="button" data-act="step" data-i="${i}" ${cur?'aria-current="step"':""} title="${esc(nm)}">
-      <span class="sn">${dn&&!cur?"✓":i+1}</span><span class="stl">${esc(STEP_SHORT[i]||nm)}</span></button></li>`;}).join("")}</ol>
-    <div class="scur" aria-hidden="true">Step ${S.step+1} of ${n} · ${esc(STEP_NAMES[S.step])}</div></nav>`;
+      ${dn&&!cur?'<span class="sn">✓</span>':""}<span class="stl">${esc(STEP_SHORT[i]||nm)}</span></button></li>`;}).join("")}</ol>
+    <div class="scur" aria-hidden="true">${esc(STEP_NAMES[S.step])}</div></nav>`;
 }
 /* Keep the step bar ticks and the header tick current as the applicant types */
 function refreshHeads(){
@@ -1205,8 +1267,8 @@ const A={
       if(v==="MCMSB")S.term="Permanent";}
     UI.info=v; /* eligibility details follow the selected type */
     after(1,true);},
-  pickTerm(el){if(S.term!==el.dataset.v){S.term=el.dataset.v;if(S.term==="Temporary"){clearTempData();S.tempSkipped=false;}}after(2,true);},
-  getDetails(){const id=(S.f.tempId||"").trim();if(!id)return showErrors(2,[["tempId","Enter a Temporary Account Id, or select Skip."]]);{const m=vCode("Temporary Account Id",6,20)(id);if(m)return showErrors(2,[["tempId",m]]);}
+  pickTerm(el){if(S.term!==el.dataset.v){S.term=el.dataset.v;if(S.term==="Temporary"){clearTempData();S.tempSkipped=false;}}after(SEC_APP,true);},
+  getDetails(){const id=(S.f.tempId||"").trim();if(!id)return showErrors(SEC_APP,[["tempId","Enter a Temporary Account Id, or select Skip."]]);{const m=vCode("Temporary Account Id",6,20)(id);if(m)return showErrors(SEC_APP,[["tempId",m]]);}
     /* SAMPLE lookup: replace with the call to the temporary-account service */
     const rec=tempRecord(id), name=rec.f.applicantName, phone=rec.f.phone;
     S.tempDetails={"Account Id":id,"Name":name,"Phone Number":phone,Connection:isMSB()?"Temporary - MC/MSB":S.appType==="HT"?"Temporary - HT5":"Temporary - LT7",Status:"Active"};
@@ -1214,7 +1276,7 @@ const A={
     if(rec.conns){S.conns=rec.conns.map(c=>({...c}));S.primary=0;S.tempKeys.push("conns");}
     S.f.geoPhotoState="";geofence();S.tempKeys.push("subdiv","section");
     if(isMSB())S.term="Permanent";
-    after(2);},
+    after(SEC_APP);},
   /* Skip: no Temporary Account Id. MC/MSB stays Permanent.
      The applicant first confirms the connection type the application will go ahead as. */
   skipTemp(b){const term=isMSB()?"Permanent":(S.term||"Permanent");
@@ -1225,8 +1287,8 @@ const A={
       ok:`Confirm ${term} &amp; Next →`,opener:b,onOk:()=>A.doSkip()});},
   doSkip(){clearTempData();
     S.tempSkipped=true;S.tempDetails=null;if(isMSB())S.term="Permanent";
-    /* Skip moves straight on to the next step when step 3 is complete */
-    const e=validate(2);if(e.length){after(2);return showErrors(2,e);}goTo(3);},
+    /* Skip moves straight on to Personal Details when Application Details is complete */
+    const e=validate(SEC_APP);if(e.length){after(SEC_APP);return showErrors(SEC_APP,e);}goTo(SEC_APPL);},
   pickHolder(el){if(S.holder!==el.dataset.v){S.holder=el.dataset.v;invalidatePath();}after(el.closest("section").dataset.i|0,true);},
   addConn(){S.conns.push({type:"",load:"",phase:"",volt:"",count:""});after(SEC_LOC);renderSec(SEC_MISC);},
   delConn(el){const i=+el.dataset.i;S.conns.splice(i,1);if(S.primary>=S.conns.length)S.primary=0;else if(S.primary>i)S.primary--;after(SEC_LOC);renderSec(SEC_MISC);},
@@ -1238,6 +1300,8 @@ const A={
   next(){const e=validate(S.step);if(e.length)return showErrors(S.step,e);goTo(S.step+1);},
   back(){goTo(S.step-1);},
   step(el){goTo(+el.dataset.i);},
+  openDecl(el){confirmBox({title:"Declaration",body:`<ol class="decl-list">${DECL_TEXT.map(t=>`<li>${t}</li>`).join("")}</ol>`,ok:"I agree",no:"Close",opener:el,
+    onOk:()=>{S.f.declare=true;save();renderSec(SEC_REVIEW);refreshHeads();}});},
   viewDoc(el){const f=files[el.dataset.k];if(f)openViewer(f,el);},
   submit(){submit();},
   /* Save keeps the application as a draft in this browser so it can be finished later */
@@ -1263,10 +1327,10 @@ function submit(){
 }
 
 /* ---------- Confirmation dialog ---------- */
-function confirmBox({title,body,ok,opener,onOk}){
+function confirmBox({title,body,ok,no,opener,onOk}){
   const v=document.createElement("div");v.className="viewer";v.setAttribute("role","dialog");v.setAttribute("aria-modal","true");v.setAttribute("aria-labelledby","cb-t");
   v.innerHTML=`<div class="vbox cbox"><div class="vh"><b id="cb-t">${title}</b></div><div class="cbb">${body}</div>
-    <div class="cbf"><button class="btn cb-no">Cancel</button><button class="btn pri cb-ok">${ok}</button></div></div>`;
+    <div class="cbf"><button class="btn cb-no">${no||"Cancel"}</button><button class="btn pri cb-ok">${ok}</button></div></div>`;
   const close=r=>{v.remove();document.removeEventListener("keydown",k);if(!r&&opener&&opener.focus)opener.focus();};
   const k=e=>{if(e.key==="Escape")close();};
   v.addEventListener("click",e=>{if(e.target===v||e.target.closest(".cb-no"))close();else if(e.target.closest(".cb-ok")){close(true);onOk();}});
