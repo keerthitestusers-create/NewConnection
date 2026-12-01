@@ -264,8 +264,6 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
 .decl1{margin-top:14px}
 .decl1 .check{background:#fffaf0;border:1px solid #f3d9a4;border-radius:10px;padding:10px 12px}
 .dlink{color:var(--acc-ink);font-weight:700;text-decoration:underline}
-.distq{margin-top:14px;padding:12px 14px;border:1px solid #f3d9a4;background:#fffaf0;border-radius:var(--r)}
-.distq .grid{margin:0}
 .needl{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .panel.need{background:#f8faff;margin-bottom:16px}
 .rvw{display:grid;gap:10px}
@@ -623,7 +621,7 @@ function tempRecord(id){
   const name=(S.ekyc&&S.ekyc.name)||"Demo Applicant";
   const f={applicantName:name,gender:"Male",email:"applicant@example.com",phType:"Mobile",phone:"9845012345",idType:"PAN",idNum:"ABCDE1234F",
     s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",
-    lat:"13.046000 N",lng:"77.548000 E",far1km:"No",stilt:"No",floors:"3",area:"150",areaU:"m²",
+    lat:"13.046000 N",lng:"77.548000 E",stilt:"No",floors:"3",area:"150",areaU:"m²",
     billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",nature:"Construction",
     phase:"Three Phase",volt:"440 V",siteArea:"220",siteAreaU:"m²",powerType:"Light & Heat",
     lecName:"Ravi Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",
@@ -1105,7 +1103,7 @@ function rReview(){
    [0,[["Verified by",S.ekyc?S.ekyc.name:""],["Date and time",S.ekyc?S.ekyc.at:""]].filter(r=>r[1])],
    [SEC_APP,[["Application type",typeLabel()],["Business / Personal",S.holder],["Connection",S.term],["Temporary Account Id",S.tempDetails?S.f.tempId:S.tempSkipped?"Skipped":""]].filter(r=>r[1])],
    [SEC_APPL,reviewRows(personDefs())],
-   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),distDef(),...supplyDefs(),...buildingDefs()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs(),rebateDef()]):[])]],
+   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),...supplyDefs(),...buildingDefs()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs(),rebateDef()]):[])]],
    [SEC_CONTACT,S.f.c_same?[["Contact address","Same as the supply address"]]:reviewRows(corrDefs())],
    [SEC_MISC,reviewRows(miscDefs())],
    [6,reviewRows(lecDefs())],
@@ -1142,13 +1140,10 @@ function vPersonal(){const e=checkDefs(personDefs());
 /* One section: personal details, power supply address, contact address */
 /* Personal Details */
 function rPersonalStep(){return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Only the Phone Number and Contact Address can be changed. To edit everything, go back to Application Details and select Skip.</div>`:""}${rPersonal()}`;}
-/* Power Supply Required at (Address): geo-tagged photo first, then distance to the line, address, building details (and MC/MSB connections) */
-const distDef=()=>F("far1km","Is the service location greater than 1 km from the nearest electric line?","radio",{req:1,wide:1,options:["Yes","No"],
-  hint:"<b>Yes</b> – the nearest electric line is more than 1 km from the premises where supply is required. <b>No</b> – it is less than 1 km away."});
-function vSupply(){return [...checkDefs([distDef()]),...checkDefs(supplyDefs()),...vLocation()];}
+/* Power Supply Required at (Address): geo-tagged photo first, then address, building details (and MC/MSB connections) */
+function vSupply(){return [...checkDefs(supplyDefs()),...vLocation()];}
 function rSupply(){
   return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Only the Phone Number and Contact Address can be changed. To edit everything, go back to Application Details and select Skip.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📷</span>Geo-Tagged Building Photo</h3><div class="locwrap">${rLocation("top")}</div>
-   <div class="distq">${grid([distDef()])}</div>
    <h3 class="subh"><span>⚡</span>Power Supply Required at (Address)</h3>${grid(supplyDefs())}
    <h3 class="subh"><span>🏢</span>Building Details</h3>${grid(buildingDefs())}
    ${isMSB()?`<h3 class="subh"><span>🔌</span>Connections</h3>${rLocation("conns")}`:""}`;
