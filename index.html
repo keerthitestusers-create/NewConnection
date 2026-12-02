@@ -1251,9 +1251,10 @@ function clearErr(el){const f=el.closest(".field.bad");if(f){f.classList.remove(
 /* ---------- Actions ---------- */
 function invalidatePath(){}
 function after(i,all){save();all?renderAll():(renderSec(i),refreshHeads());}
-/* ---------- Demo data (only with ?demo=1 in the address) ----------
-   Fills every step with made-up test data and placeholder documents. Not shown to applicants. */
-const DEMO_ON=new URLSearchParams(location.search).has("demo");
+/* ---------- Demo data ----------
+   Shown by default on this demo site; add ?demo=0 to the address to hide it.
+   Fills every step with made-up test data and placeholder documents. Remove for the live portal. */
+const DEMO_ON=new URLSearchParams(location.search).get("demo")!=="0";
 const DEMO_BASE={gender:"Male",email:"demo.applicant@example.com",phType:"Mobile",phone:"9876543210",idType:"PAN",idNum:"ABCDE1234F",
   lat:"13.046000 N",lng:"77.548000 E",s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",
   s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",stilt:"No",floors:"2",area:"120",areaU:"m²",
