@@ -264,6 +264,7 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
 .decl1{margin-top:14px}
 .decl1 .check{background:#fffaf0;border:1px solid #f3d9a4;border-radius:10px;padding:10px 12px}
 .dlink{color:var(--acc-ink);font-weight:700;text-decoration:underline}
+.demobar{background:#fff7e0;border-bottom:1px solid #f0d58a;padding-bottom:36px} /* room for the step bar, which overlaps by 36px */.demobar .in{max-width:1100px;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
 .needl{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .manual{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line,#d6dbe3);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
 .panel.need{background:#f8faff;margin-bottom:16px}
@@ -439,13 +440,22 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
 
 <script>
 /* ---------- Data from the specification ---------- */
-const LT_LIST=["Domestic-LT1","Education-LT1","Educational Institutions - LT2","Village Panchayat-LT2(II-VP)","Hospital-LT2","Commercial - LT3","LT3A (DBT)","LT3A(ii) (Village Panchayat) (DBT)","Diagnostic , Hotel and cinemas-LT3A","LT3A(ii) (Village Panchayat)","Advertisement and Hoardings etc areldy present-LT3B","Agriculture Pumps load-LT4A","Agricultural - IP sets LT4","Plantation,GrassFarms and Garden load more than 10HP-LT4B","Coffe,Nurseries of forest,Grass farms,Tea plantations-LT4C","Village Panchayat-LT5A(II-DBT)","Village Panchayat-LT5A(II)","Industrial - LT5","Demand based tarrif-LT5DBT"];
+const LT_LIST=["Domestic-LT1","Education-LT1","Educational Institutions - LT2","Village Panchayat-LT2(II-VP)","Hospital-LT2","Commercial - LT3","LT3A (DBT)","LT3A(ii) (Village Panchayat) (DBT)","Diagnostic , Hotel and cinemas-LT3A","LT3A(ii) (Village Panchayat)","Advertisement and Hoardings etc areldy present-LT3B","Agriculture Pumps load-LT4A","Agricultural - IP sets LT4","Plantation,GrassFarms and Garden load more than 10HP-LT4B","Coffe,Nurseries of forest,Grass farms,Tea plantations-LT4C","Village Panchayat-LT5A(II-DBT)","Village Panchayat-LT5A(II)","Industrial - LT5","Demand based tarrif-LT5DBT","Water Supply - LT6a"];
 const HT_LIST=["Only Government Lift Irrigation schemes / societies-HT-7","Water Supply - HT1","Metropolitan Industries,Development Centres,Effluent treatment,BMRCL & Rail…","Industrial - HT2a","Commercial Complexes,Cinemas,Hotels,Air Port,Station,Banks & telecom-HT2…","HT Central Govt - HT2b","Commercial - HT2b","State Govt - HT2b","Hospitals - HT2C","Applicable to Hospitals and Educational Institutions-HT-2C2","Government Hospitals,Charitable Institutions,Local bodies and Hostels-HT2CH…","Hostels - HT2C","Educational Institutions - HT2C","Private - Lift Irrigation Schemes -HT3","Residences,theatres,shopping,club and street lighting-HT-4","HT6-Irrigation and Agricultural Farms","Electric Vehicle Charging-HT"];
 const PAN_CATS=["Educational Institutions - LT2","Educational Institutions - HT2C"];
 const PREMISES=["BBMP - Bruhat Bengaluru Mahanagara Palike","BDA - Bengaluru Development Authority","Rural Local Body / Village / Gram Panchayat","Urban Local Body (ULB) / CMC / TMC"];
 const SUBDIVS=["C1 RAJAJINAGARA IIND BLOCK","C2 MALLESHWARAM","C3 JALAHALLI","C4 HEBBALA","C5 KAVALBAIRASANDRA","C6 MATTIKERE","C7 YALAHANKA","C8 SAHAKARANAGARA","C9 VIDYARANYAPURA","E1 PILLANNA GARDEN","E10 BENNIGNAHALLY","E11 RAMAMURTHY NAGARA","E12 MAHADEVAPURA","E13 HENNUR SDO","E2 SHIVAJI NAGAR","E3 MG ROAD","E4 WHITE FIELD"];
 const SECTIONS={"C3 JALAHALLI":["ABBIGERE OMU","BEML OMU","JALAHALLI OMU"]};
 const NATURE=["Renovations","Welding","Advertisements /Hoardings","Borewell digging","Marriage Purpose","Construction","Temporary lighting of Domestic /Commercial instns","Festival Serial set lighting - Smart"];
+/* Nature of Business options by tariff (from the current portal). Tariffs not listed keep NATURE. */
+const NB_LT1_DOMESTIC=["Consultancy - Legal Matters-LT1","Chawki Rearing-LT1","Dhobis-LT1","Guest Houses And Travelers Bungalows - Govt-LT1","Beauty Parlours-LT1","Religious Institutions - Others-LT1","Seminaries-LT1","Educational Institutions - Local bodies","LT1 Special Schemes","Hostels- Educational Institutions-LT1","Religious Installations - Mutt-LT1","Sulabh And Nirmal Souchalayas-LT1","Consultancy - Medicine-LT1"];
+const NB_LT1_EDUCATION=["Consultancy - Legal Matters-LT1","Chawki Rearing-LT1","Dhobis-LT1","Guest Houses And Travelers Bungalows - Govt-LT1","Beauty Parlours-LT1","Religious Institutions - Others-LT1","Seminaries-LT1","Educational Institutions - Local bodies","LT1 Special Schemes"];
+const NB_LT2=["Educational Institutions - Private","Educational Institutions - Aided Institutions","Private Hospitals","Educational Institutions - Unaided","Nursing Homes"];
+const NATURE_BY_TARIFF={"Domestic-LT1":NB_LT1_DOMESTIC,"Domestic - LT1":NB_LT1_DOMESTIC,"Education-LT1":NB_LT1_EDUCATION,
+  "Educational Institutions - LT2":NB_LT2,"Hospital-LT2":NB_LT2,
+  "Agricultural - IP sets LT4":["Agricultural Pump Sets With Sprinklers"],
+  "Commercial - LT3":["Battery Charging Units-LT3","Mess-LT3","Petrol-LT3","Service Stations/ Garages-LT3","Telephone Exchanges. T.V. Stations-LT3","Private Advertising Posts / Sign Boards-LT3","All Offices-LT3","Bus Shelters With Advertising Boards-LT3","Beauty Parlours-LT3","Clubs-LT3","Computer Centres-LT3","Ice Cream Parlours-LT3","Microwave Stations-LT3","Permanent Cinemas/ Semi Permanent Cinemas-LT3"],
+  "Water Supply - LT6a":["Water supply for residential layouts","Water Fountain of Local Bodies","Sewerage Pumping Installation","Water Supply"]};
 const MSB_TYPES=["Domestic - LT1","Educational Institutions - LT2","Commercial - LT3","Industrial - LT5","Electric Vehicle Charging - LT6C"];
 const VOLTS=["230 V","440 V"], PHASES=["Single Phase","Three Phase"];
 /* Highest load allowed on Single Phase */
@@ -815,6 +825,7 @@ const officeDefs=()=>[
  F("section","Section Office","select",{req:1,wide:0,options:secOptions,tbd:()=>S.f.subdiv&&!SECTIONS[S.f.subdiv],
    hint:()=>S.f.subdiv?(S.f.geoAuto?"Nearest Section Office to the location. Change it if it's wrong.":""):"Shown after the Sub Division is fetched."})];
 /* Tariff currently selected: Power Supply Required For, or the primary MSB connection */
+const natureOptions=()=>NATURE_BY_TARIFF[tariff()]||NATURE;
 const tariff=()=>isMSB()?(S.conns[S.primary]||{}).type:S.f.psr;
 const rebateDef=()=>F("rebate","Rebate","select",{options:REBATES,tbd:1,wide:1,show:()=>REBATE_TARIFFS.includes(tariff()),hint:"Shown because a rebate is available for the selected tariff."});
 const miscDefs=()=>[
@@ -826,7 +837,7 @@ const miscDefs=()=>[
  F("locality","Name of the Locality","text",{max:80,check:vText(80)}),
  F("scheme","Government Scheme","select",{options:SAMPLE,tbd:1}),
  F("funding","Funding Agency","select",{options:SAMPLE,tbd:1}),
- F("nature","Nature of Business","select",{req:1,options:NATURE}),
+ F("nature","Nature of Business","select",{req:1,options:()=>natureOptions()}),
  F("loadKw","Requested Load for Main Application","number",{req:1,im:"decimal",unit:"kW",conv:"hp",ph:"0",check:vLoad,hint:()=>"Enter in kW; the HP value is shown alongside (1 HP = 0.746 kW)."+(S.appType==="LT"?" LT: up to 50 kW.":S.appType==="HT"?" HT/EHT: above 50 kW.":"")}),
  /* Total Load: read-only, from the requested load (MC/MSB: sum of the connection rows in step 5) */
  F("totalLoad","Total Load","ro",{value:()=>totalLoadText(),ph:"Filled from the requested load",hint:totalLoadHint}),
@@ -1047,23 +1058,21 @@ function thumbUrl(k){const f=files[k];if(!f||!IMG_EXT.includes(extOf(f)))return 
 const docName=k=>(DOCS.find(d=>d.k===k)||{}).name||(k==="ptidDoc"?"Alternative of PTID document":k);
 const thumbBtn=k=>{const f=files[k],u=thumbUrl(k);return `<button type="button" class="thumb" data-act="viewDoc" data-k="${k}" aria-label="View ${esc(docName(k))}">${u?`<img src="${u}" alt="">`:`<span>${esc(extOf(f).toUpperCase())}</span>`}</button>`;};
 /* ---------- Estimated charges (shown before Submit) ----------
-   SAMPLE rates per kW of total load, set so 10 kW gives the figures in the current portal
-   (₹25 + ₹8,220 + ₹7,000 + ₹4,550 = ₹19,795). Replace with the rates in the tariff order. */
-const CHARGE_RATES={regFee:25,isdPerKw:822,addlSlcPerKw:700,slcPerKw:455};
+   Only the charges on the Provisional Demand Note: Registration Fee and Initial Security Deposit.
+   SAMPLE rates: replace with the rates in the tariff order. */
+const CHARGE_RATES={regFee:500,isdPerKw:822}; /* regFee: per connection */
 const inr=n=>"₹"+n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 function estimate(){const kw=+totalLoadKw()||0;if(!kw)return null;const n=isMSB()?msbCount():1,R=CHARGE_RATES;
-  const rows=[["Registration Fee",R.regFee*n,isMSB()?`${inr(R.regFee)} × ${n} connection${n>1?"s":""}`:""],
-    ["Initial Security Deposit",R.isdPerKw*kw,`${inr(R.isdPerKw)} per kW × ${kw} kW`],
-    ["Additional Service Line Charges",R.addlSlcPerKw*kw,`${inr(R.addlSlcPerKw)} per kW × ${kw} kW`],
-    ["Service Line Charges",R.slcPerKw*kw,`${inr(R.slcPerKw)} per kW × ${kw} kW`]].map(([t,a,b])=>[t,Math.round(a*100)/100,b]);
+  const rows=[["Registration Fee",R.regFee*n,isMSB()?`${inr(R.regFee)} × ${n} connection${n>1?"s":""}`:`${inr(R.regFee)} × 1 connection`],
+    ["Initial Security Deposit",R.isdPerKw*kw,`${inr(R.isdPerKw)} per kW × ${kw} kW`]].map(([t,a,b])=>[t,Math.round(a*100)/100,b]);
   return {kw,rows,total:rows.reduce((s,r)=>s+r[1],0)};}
 function rEstimate(after){const e=estimate();
   if(!e)return `<div class="panel est"><h3>💰 Estimated charges</h3><p class="note" style="margin:0">Enter the Requested Load in Miscellaneous Details 1${isMSB()?" (or the connection rows in Power Supply Required at)":""} to see the estimated charges.</p></div>`;
   return `<div class="panel est"><h3>💰 Estimated charges <span class="tbd">sample rates</span></h3>
    <p class="note" style="margin:0 0 8px">For a total load of <b>${e.kw} kW</b>. ${after?"Pay the New Connection fee within 7 working days.":"Review these charges before you submit. After submission, the fee must be paid within 7 working days."}</p>
-   <table class="esttab"><thead><tr><th>Type of charge</th><th>Basis</th><th class="num">Amount</th></tr></thead><tbody>
+   <table class="esttab"><thead><tr><th>Type of Charge</th><th>Amount (Charges Amount)</th><th class="num">Amount in Rs.</th></tr></thead><tbody>
    ${e.rows.map(r=>`<tr><td>${r[0]}</td><td class="hint">${r[2]}</td><td class="num">${inr(r[1])}</td></tr>`).join("")}
-   </tbody><tfoot><tr><td colspan="2">Total Charges</td><td class="num">${inr(e.total)}</td></tr></tfoot></table>
+   </tbody><tfoot><tr><td colspan="2">Total Amount</td><td class="num">${inr(e.total)}</td></tr></tfoot></table>
    <p class="hint" style="margin:8px 0 0">Estimate only. The final amount is confirmed by BESCOM after inspection.</p></div>`;}
 function rDocs(){
   const total=Object.values(files).reduce((a,f)=>a+(f?f.size:0),0);
@@ -1089,7 +1098,7 @@ const DECL_TEXT=["I/We hereby declare that all the details furnished in this app
   "I/We acknowledge that if, on inspection or at any later time, the installation or any of the details are found to be not in accordance with the details given in this application, BESCOM may reject the application and/or disconnect the power supply without further notice, and I/we shall be liable for the consequences as per the applicable regulations."];
 function rDeclaration(){
   return `<div class="field wide decl1" data-field="declare"><label class="check"><input type="checkbox" id="f_declare" data-k="declare" ${S.f.declare?"checked":""}>
-   <span>I/We have read and agree to the <a href="#" class="dlink" data-act="openDecl">Declaration</a>.<span class="req">*</span></span></label><div class="err"></div></div>`;
+   <span>I/We have read and agree to the <a href="#" class="dlink" data-act="declPdf">Declaration</a> <span class="hint">(PDF)</span>.<span class="req">*</span></span></label><div class="err"></div></div>`;
 }
 /* ---------- Review & Submit ---------- */
 const plain=h=>String(h).replace(/<[^>]*>/g,"").replace(/\*$/,"").trim();
@@ -1242,24 +1251,79 @@ function clearErr(el){const f=el.closest(".field.bad");if(f){f.classList.remove(
 /* ---------- Actions ---------- */
 function invalidatePath(){}
 function after(i,all){save();all?renderAll():(renderSec(i),refreshHeads());}
+/* ---------- Demo data (only with ?demo=1 in the address) ----------
+   Fills every step with made-up test data and placeholder documents. Not shown to applicants. */
+const DEMO_ON=new URLSearchParams(location.search).has("demo");
+const DEMO_BASE={gender:"Male",email:"demo.applicant@example.com",phType:"Mobile",phone:"9876543210",idType:"PAN",idNum:"ABCDE1234F",
+  lat:"13.046000 N",lng:"77.548000 E",s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",
+  s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",stilt:"No",floors:"2",area:"120",areaU:"m²",
+  c_same:"Yes",c_country:"India",c_state:"Karnataka",c_pin:"560013",c_district:"Bengaluru Urban",c_taluk:"Bengaluru North",c_city:"Bengaluru",
+  c_a1:"No. 12, 3rd Cross, HMT Layout",c_a2:"Near Jalahalli Cross",billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",
+  lecName:"Demo Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",siteArea:"200",siteAreaU:"m²",powerType:"Light & Heat"};
+const DEMOS={
+  domestic:{label:"Domestic LT1 · 3 kW",note:"Personal · Single Phase allowed",appType:"LT",holder:"Personal",name:"Ravi Kumar",
+    f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",rebate:"Not opting for rebate"}},
+  commercial:{label:"Commercial LT3 · 10 kW",note:"Business · Three Phase locked",appType:"LT",holder:"Business",name:"Anita Rao",
+    f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",area:"300"}},
+  msb:{label:"MC/MSB · 4 connections",note:"Permanent · connection rows",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
+    f:{nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",floors:"4",area:"450",siteArea:"300"},
+    conns:[{type:"Domestic - LT1",load:"3",phase:"Single Phase",volt:"230 V",count:"3"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"1"}]},
+  errors:{label:"Errors case",note:"Wrong values, to see the error messages",appType:"LT",holder:"Personal",name:"Test Errors",
+    f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"8",phase:"Single Phase",volt:"230 V",phone:"12345",idNum:"ABCDE1234",email:"not-an-email",
+       lat:"15.900000 N",s_pin:"5600",c_pin:"5600"}}};
+/* Placeholder image with "DEMO" written on it */
+const demoFile=name=>new Promise(res=>{const c=document.createElement("canvas");c.width=480;c.height=300;const x=c.getContext("2d");
+  x.fillStyle="#eef3fb";x.fillRect(0,0,480,300);x.strokeStyle="#1f3a68";x.lineWidth=6;x.strokeRect(3,3,474,294);
+  x.fillStyle="#1f3a68";x.font="bold 44px sans-serif";x.fillText("DEMO",30,90);x.font="20px sans-serif";x.fillText(name,30,150);
+  x.font="15px sans-serif";x.fillStyle="#555";x.fillText("Placeholder file for testing only",30,190);
+  c.toBlob(b=>res(new File([b],"DEMO-"+name.replace(/[^\w]+/g,"-")+".jpg",{type:"image/jpeg"})),"image/jpeg",0.85);});
+const demoCache={};let demoBusy=false;
+async function fillDemo(key){
+  const d=DEMOS[key];if(!d||demoBusy)return;demoBusy=true;
+  document.querySelectorAll(".demobar button").forEach(b=>b.disabled=true);
+  try{
+  const made=await Promise.all(DOCS.map(doc=>demoCache[doc.k]||(demoCache[doc.k]=demoFile(doc.name))));
+  S=fresh();S.ekyc={name:d.name,at:new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),mobile:"9876543210"};
+  S.appType=d.appType;S.holder=d.holder;S.term="Permanent";S.tempSkipped=true;
+  Object.assign(S.f,DEMO_BASE,{applicantName:d.name},d.f);
+  if(d.conns){S.conns=d.conns.map(c=>({...c}));S.primary=0;}
+  geofence();
+  Object.keys(files).forEach(k=>delete files[k]);Object.keys(docErr).forEach(k=>delete docErr[k]);
+  DOCS.forEach((doc,i)=>files[doc.k]=made[i]);
+  S.f.geoPhotoState="nogps";
+  save();
+  if(key==="errors"){for(let i=0;i<SECS.length;i++){const e=validate(i);if(e.length&&i!==SEC_REVIEW){goTo(i);setTimeout(()=>showErrors(i,e),60);return;}}}
+  goTo(SEC_REVIEW);
+  }finally{demoBusy=false;document.querySelectorAll(".demobar button").forEach(b=>b.disabled=false);}
+}
+function rDemoBar(){return `<div class="demobar" role="region" aria-label="Demo data"><div class="in"><b>🧪 Demo mode</b><span class="hint">Fill the whole form with test data:</span>
+  ${Object.entries(DEMOS).map(([k,d])=>`<button type="button" class="btn sm" data-act="demo" data-v="${k}" aria-label="${esc(d.label)}: ${esc(d.note)}" title="${esc(d.note)}">${esc(d.label)}</button>`).join("")}</div></div>`;}
+/* ---------- Small text PDF built in the browser (user manual demo, declaration) ---------- */
+function downloadPdf(fileName,title,paras){
+  const NL=String.fromCharCode(10),BS=String.fromCharCode(92);
+  const clean=t=>String(t).replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/[^\x20-\x7E]/g,"")
+    .split(BS).join(BS+BS).split("(").join(BS+"(").split(")").join(BS+")");
+  const wrap=(t,n)=>{const out=[];let line="";String(t).split(" ").forEach(w=>{if((line+" "+w).trim().length>n){if(line)out.push(line);line=w;}else line=(line+" "+w).trim();});if(line)out.push(line);return out;};
+  const ops=[];let y=780;
+  ops.push("BT /F2 16 Tf 60 "+y+" Td ("+clean(title)+") Tj ET");y-=34;
+  paras.forEach(p=>{wrap(p,88).forEach(l=>{ops.push("BT /F1 11 Tf 60 "+y+" Td ("+clean(l)+") Tj ET");y-=16;});y-=10;});
+  const txt=ops.join(NL);
+  const objs=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 6 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Length "+txt.length+" >>"+NL+"stream"+NL+txt+NL+"endstream",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"];
+  let pdf="%PDF-1.4"+NL;const off=[];
+  objs.forEach((o,i)=>{off.push(pdf.length);pdf+=(i+1)+" 0 obj"+NL+o+NL+"endobj"+NL;});
+  const x=pdf.length;
+  pdf+="xref"+NL+"0 "+(objs.length+1)+NL+"0000000000 65535 f "+NL+off.map(o=>String(o).padStart(10,"0")+" 00000 n "+NL).join("")
+    +"trailer"+NL+"<< /Size "+(objs.length+1)+" /Root 1 0 R >>"+NL+"startxref"+NL+x+NL+"%%EOF";
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([pdf],{type:"application/pdf"}));a.download=fileName;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
+}
 const A={
-  manual(){
-    /* small placeholder PDF built in the browser (demo only) */
-    const NL=String.fromCharCode(10);
-    const lines=["User Manual / Guide - New Connection Application","","This is a demo placeholder file.","The full user manual will be added here."];
-    const txt=lines.map((l,i)=>"BT /F1 "+(i?12:16)+" Tf 72 "+(770-i*24)+" Td ("+l+") Tj ET").join(NL);
-    const objs=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-      "<< /Length "+txt.length+" >>"+NL+"stream"+NL+txt+NL+"endstream"];
-    let pdf="%PDF-1.4"+NL;const off=[];
-    objs.forEach((o,i)=>{off.push(pdf.length);pdf+=(i+1)+" 0 obj"+NL+o+NL+"endobj"+NL;});
-    const x=pdf.length;
-    pdf+="xref"+NL+"0 "+(objs.length+1)+NL+"0000000000 65535 f "+NL+off.map(o=>String(o).padStart(10,"0")+" 00000 n "+NL).join("")
-      +"trailer"+NL+"<< /Size "+(objs.length+1)+" /Root 1 0 R >>"+NL+"startxref"+NL+x+NL+"%%EOF";
-    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([pdf],{type:"application/pdf"}));a.download="New-Connection-User-Manual-DEMO.pdf";
-    document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);
-  },
+  demo(el){fillDemo(el.dataset.v);},
+  manual(){downloadPdf("New-Connection-User-Manual-DEMO.pdf","User Manual / Guide - New Connection Application",["This is a demo placeholder file.","The full user manual will be added here."]);},
   openEkyc(){S.ekycOpen=true;after(0)},
   toggleAadhaar(b){const inp=$("#f_aadhaar");const show=inp.type==="password";inp.type=show?"text":"password";b.textContent=show?"Hide":"Show";},
   speak(){if(!("speechSynthesis" in window))return alert("Audio is not supported in this browser.");speechSynthesis.cancel();
@@ -1314,8 +1378,7 @@ const A={
   next(){const e=validate(S.step);if(e.length)return showErrors(S.step,e);goTo(S.step+1);},
   back(){goTo(S.step-1);},
   step(el){goTo(+el.dataset.i);},
-  openDecl(el){confirmBox({title:"Declaration",body:`<ol class="decl-list">${DECL_TEXT.map(t=>`<li>${t}</li>`).join("")}</ol>`,ok:"I agree",no:"Close",opener:el,
-    onOk:()=>{S.f.declare=true;save();renderSec(SEC_REVIEW);refreshHeads();}});},
+  declPdf(){downloadPdf("New-Connection-Declaration.pdf","Declaration - Application for New Connection",DECL_TEXT.map((t,i)=>(i+1)+". "+t));},
   viewDoc(el){const f=files[el.dataset.k];if(f)openViewer(f,el);},
   submit(){submit();},
   /* Save keeps the application as a draft in this browser so it can be finished later */
@@ -1427,6 +1490,7 @@ main.addEventListener("change",e=>{const t=e.target,sec=t.closest("section"),i=s
   if(k==="phase")S.f.volt=voltFor(t.value);
   if(k==="psr"&&!PAN_CATS.includes(S.f.psr))delete S.f.pan;
   if(k==="psr"&&!REBATE_TARIFFS.includes(S.f.psr))delete S.f.rebate;
+  if(S.f.nature&&!natureOptions().includes(S.f.nature))delete S.f.nature;
   save();renderSec(i);});
 /* Live ticks: re-check section completion after every edit */
 let headTimer;
@@ -1465,6 +1529,7 @@ async function pickDoc(k,f){
 setInterval(()=>{const el=$("#otpTimer");if(!el||!S.otpSent)return;const left=Math.ceil((S.otpUntil-Date.now())/1000);
   if(left>0)el.textContent=`Resend OTP in ${left} seconds`;else if(!el.querySelector("button"))el.innerHTML=`<button class="btn sm" data-act="sendOtp">Resend OTP</button>`;},1000);
 
+if(DEMO_ON)document.querySelector("header.top").insertAdjacentHTML("afterend",rDemoBar());
 load();renderAll();
 </script>
 </body>
