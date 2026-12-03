@@ -377,6 +377,11 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
 .opt .btn{margin-top:8px;display:grid;place-items:center}
 .ibtn{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--acc);background:#fff;color:var(--acc);font:italic 700 14px/1 Georgia,"Times New Roman",serif;cursor:pointer;display:grid;place-items:center;transition:all .15s}
 .ibtn:hover,.opt.inf .ibtn{background:var(--acc);color:#fff}
+.fibtn{margin:0 0 0 4px;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--acc);background:#fff;color:var(--acc);font:italic 700 12px/1 Georgia,"Times New Roman",serif;cursor:pointer;display:inline-grid;place-items:center;vertical-align:middle;padding:0}
+.fibtn:hover,.fibtn[aria-expanded="true"]{background:var(--acc);color:#fff}
+.fibtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.finfo{background:var(--acc-bg);color:var(--acc-ink);border-radius:8px;padding:8px 10px;font-size:13px;margin:0 0 6px;line-height:1.45}
+.lrow{display:flex;align-items:flex-start;gap:6px}.lrow .fibtn{margin:0;flex:none}
 .ibtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .elig{margin-top:12px;border:1px solid #c7d2fe;border-radius:14px;background:linear-gradient(135deg,#eef2ff,#f8f7ff);padding:14px 16px;animation:pop .18s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -496,7 +501,8 @@ const DOCS=[
  {k:"idProof",name:"Identity Proof",req:1,what:"Photo copy of PAN Card / Driving License / Passport / Voter ID.",warn:"Upload Aadhaar in the Aadhaar Card row above."},
  {k:"ownProof",name:"Proof of Ownership",req:1,what:"Photo copy of the Sales deed, Khata certificate, Tax paid certificate."},
  {k:"geoPhoto",name:"Geo-Tagged Building/Site photo",req:1,what:"Full building photo along with LAT LONG.",cam:1},
- {k:"completion",name:"Completion Certificate",req:0,what:"Completion-cum test report along with wiring diagram."}];
+ {k:"completion",name:"Completion-cum-Test Certificate",req:0,what:"Completion-cum test report along with wiring diagram.",
+  info:"As per the CEA (Measures relating to Safety and Electric Supply) Regulations, 2023 (GoK notification), the owner can self-certify LT installations up to 150 kW (below 650 V) before the supply starts, or before it restarts after a shutdown of more than 6 months. Upload the completion-cum-test report with the wiring diagram."}];
 const MAX_BYTES=4*1024*1024;
 const TIERS=[
  {id:"LT",code:"LT",name:"Low Tension",best:"Homes, shops, offices and small workshops",load:"Up to 50 kW / 67 HP",volt:"230 V single phase or 440 V three phase",terms:"Temporary or Permanent"},
@@ -519,7 +525,7 @@ const GEO_RADIUS_KM=8;
 const divisionOf=sd=>sd?(sd[0]==="C"?"Division C (sample)":"Division E (sample)"):"";
 const soNo=sec=>{if(!sec)return "";const sd=S.f.subdiv||"";const list=secOptions();return "SO-"+sd.split(" ")[0]+"-"+String(Math.max(1,list.indexOf(sec)+1)).padStart(2,"0");};
 const STEP_NAMES=["eKYC","Application Details","Personal Details","Power Supply Required at (Address)","Contact Address","Miscellaneous Details 1","LEC Details","Miscellaneous Details 2","Document Upload","Review & Submit"];
-/* Section positions used by code (building details and the geo-tagged photo live inside the applicant & address step) */
+/* Section positions used by code (the geo-tagged photo lives inside the address step; building details are in Miscellaneous Details 1) */
 /* Shorter names for the arrow step bar (full names are used in each step heading) */
 const STEP_SHORT=["eKYC","Application","Personal Details","Supply Address","Contact Address","Misc. Details 1","LEC Details","Misc. Details 2","Documents","Review"];
 const SEC_APP=1, SEC_APPL=2, SEC_LOC=3, SEC_CONTACT=4, SEC_MISC=5, SEC_DOCS=8, SEC_REVIEW=9;
@@ -634,7 +640,7 @@ function tempRecord(id){
     s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",
     lat:"13.046000 N",lng:"77.548000 E",stilt:"No",floors:"3",area:"150",areaU:"m²",
     billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",nature:"Construction",
-    phase:"Three Phase",volt:"440 V",siteArea:"220",siteAreaU:"m²",powerType:"Light & Heat",
+    phase:"Three Phase",volt:"440 V",siteArea:"220",siteAreaU:"m²",
     lecName:"Ravi Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",
     c_country:"India",c_state:"Karnataka",c_pin:"560013",c_district:"Bengaluru Urban",c_taluk:"Bengaluru North",c_city:"Bengaluru",c_a1:"No. 12, 3rd Cross, HMT Layout",c_a2:"Near Jalahalli Cross"};
   if(S.appType==="HT"){f.psr="Industrial - HT2a";f.loadKw="75";}
@@ -651,6 +657,9 @@ function clearTempData(){
   S.tempKeys=null;S.tempDetails=null;
 }
 const lockBadge='<span class="lockb" title="Fetched from the Temporary Account">🔒 from temporary account</span>';
+/* (i) button beside a label; the text opens below it */
+const fibtn=k=>`<button type="button" class="fibtn" data-act="finfo" data-k="${k}" aria-expanded="${UI.finfo===k}" aria-controls="fi_${k}" aria-label="More information" title="More information">i</button>`;
+const fipanel=(k,text)=>UI.finfo===k?`<div class="finfo" id="fi_${k}" role="note">${text}</div>`:"";
 function fld(d){
   if(d.show&&!d.show())return "";
   const v=S.f[d.k]??"", id="f_"+d.k, req=val(d.req)?'<span class="req">*</span>':"", tbd=val(d.tbd)?'<span class="tbd" title="The document does not list these options">sample options</span>':"";
@@ -660,14 +669,14 @@ function fld(d){
     case "ro": c=`<input type="text" id="${id}" value="${esc(val(d.value))}" ${d.ph?`placeholder="${esc(d.ph)}"`:""} readonly>`;break;
     case "select": c=`<select id="${id}" data-k="${d.k}" ${val(d.dis)||lk?"disabled":""}>${opt(val(d.options),v)}</select>`;break;
     case "radio": return `<div class="field ${d.wide?"wide":""}" data-field="${d.k}"><span class="flabel" id="${id}">${d.label}${req}${lk?lockBadge:""}</span><div class="radios" role="radiogroup" aria-labelledby="${id}">${val(d.options).map(o=>`<label class="pill"><input type="radio" name="${d.k}" data-k="${d.k}" value="${esc(o)}" ${o===v?"checked":""} ${lk?"disabled":""}><span>${esc(o)}</span></label>`).join("")}</div>${d.hint?`<div class="hint">${d.hint}</div>`:""}<div class="err"></div></div>`;
-    case "check": return `<div class="field wide" data-field="${d.k}"><label class="check"><input type="checkbox" data-k="${d.k}" ${v?"checked":""}><span>${d.label}</span></label>${d.hint?`<div class="hint">${d.hint}</div>`:""}<div class="err"></div></div>`;
+    case "check": return `<div class="field wide" data-field="${d.k}"><label class="check"><input type="checkbox" data-k="${d.k}" ${v?"checked":""}><span>${d.label}${req}</span></label>${d.hint?`<div class="hint">${d.hint}</div>`:""}<div class="err"></div></div>`;
     case "file": c=`<input type="file" id="${id}" data-k="${d.k}" accept="${DOC_EXT.join(",")}">${files[d.k]?`<div class="hint">Selected: ${esc(files[d.k].name)} <button class="btn sm view" data-act="viewDoc" data-k="${d.k}">👁 View</button></div>`:""}`;break;
     case "load": c=`<div class="two"><div><input type="number" min="0" step="0.01" id="${id}" data-k="loadKw" value="${esc(S.f.loadKw??"")}" aria-label="Load in KW" inputmode="decimal"><span class="unit">KW</span></div><div><input type="number" min="0" step="0.01" data-k="loadHp" value="${esc(S.f.loadHp??"")}" aria-label="Load in HP" inputmode="decimal"><span class="unit">HP</span></div></div>`;break;
     default: c=`<input type="${d.type}" id="${id}" data-k="${d.k}" value="${esc(v)}" ${d.im?`inputmode="${d.im}"`:""} ${d.max?`maxlength="${d.max}"`:""} ${d.ph?`placeholder="${esc(val(d.ph))}"`:""} ${d.type==="number"?'step="any" min="0"':""} ${ro}>`;
       if(d.area){const u=S.f[d.k+"U"]||"m²";c=`<div class="uwrap"><div class="ubox">${c}</div><select class="usel" data-k="${d.k}U" aria-label="Unit for ${esc(d.label)}" ${lk?"disabled":""}>${AREA_UNITS.map(x=>`<option ${x===u?"selected":""}>${x}</option>`).join("")}</select><span class="conv" id="conv_${d.k}" data-conv="area:${d.k}" aria-live="polite">${areaConv(d.k,v)}</span></div>`;}
       else if(d.unit)c=`<div class="uwrap"><div class="ubox">${c}<span class="unit">${d.unit}</span></div>${d.conv?`<span class="conv" id="conv_${d.k}" data-conv="${d.conv}" aria-live="polite">${convText(d.conv,v)}</span>`:""}</div>`;
   }
-  return `<div class="field ${d.wide?"wide":""} ${lk?"locked":""}" data-field="${d.k}"><label for="${id}">${d.label}${req}${tbd}${lk?lockBadge:""}</label>${c}${d.hint?`<div class="hint">${val(d.hint)}</div>`:""}<div class="err"></div></div>`;
+  return `<div class="field ${d.wide?"wide":""} ${lk?"locked":""}" data-field="${d.k}">${d.info?'<div class="lrow">':""}<label for="${id}">${d.label}${req}${tbd}${lk?lockBadge:""}</label>${d.info?fibtn(d.k)+"</div>"+fipanel(d.k,d.info):""}${c}${d.hint?`<div class="hint">${val(d.hint)}</div>`:""}<div class="err"></div></div>`;
 }
 /* Areas are entered in square metres; square feet shown alongside (1 m² = 10.7639 sq ft) */
 const SQFT=10.7639;
@@ -736,7 +745,7 @@ const vArea=(label,k)=>v=>{const m=vNum(label,0.01,100000000)(v);if(m)return m;c
 const m2Of=k=>{const v=+S.f[k];if(!(v>0))return NaN;return (S.f[k+"U"]||"m²")==="m²"?v:v/SQFT;};
 /* Built-up area can't be more than site area × number of floors */
 const builtVsSite=()=>{const b=m2Of("area"),s=m2Of("siteArea"),n=parseInt(S.f.floors);if(isNaN(b)||isNaN(s)||!(n>0))return null;
-  const cap=s*n;return b>cap*1.0001?`Total built up area (${+b.toFixed(2)} m², in Power Supply Required at) is more than Site area × floors (${+s.toFixed(2)} m² × ${n} = ${+cap.toFixed(2)} m²). Check both areas and the number of floors.`:null;};
+  const cap=s*n;return b>cap*1.0001?`Total built up area (${+b.toFixed(2)} m²) is more than Site area × floors (${+s.toFixed(2)} m² × ${n} = ${+cap.toFixed(2)} m²). Check both areas and the number of floors.`:null;};
 const vLoad=v=>vNum("Load",0.01,100000)(v)||(S.appType==="LT"&&+v>50?"LT is for loads up to 50 kW (67 HP). Choose HT/EHT in Application Details for a higher load."
   :S.appType==="HT"&&+v<=50?"HT/EHT is for loads above 50 kW (67 HP). Choose LT in Application Details for a lower load.":null);
 const vOthers=v=>{const parts=v.split(",").map(x=>x.trim());if(parts.some(x=>!x))return "Remove the empty name between commas.";
@@ -811,7 +820,9 @@ const premiseDefs=()=>[
  F("ptid","Property Tax ID (SAS Application No.)","text",{req:1,max:30,check:vCode("Property Tax ID",5,30),show:()=>isBBMP()&&!S.f.noPtid}),
  F("noPtid","I do not have PTID","check",{show:isBBMP}),
  F("ptidAlt","Alternatives of PTID of BBMP","select",{req:1,options:["Authorization by BBMP (for Street Vendors. Etc.)","Any other Govt.Agency authorization","Registered Sale Deed Number and Date proving Ownership","Others"],wide:1,show:()=>isBBMP()&&S.f.noPtid}),
- F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid})];
+ F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid}),
+ /* Ownership disclaimer: mandatory when the applicant gives an alternative to the PTID */
+ F("ownDisclaimer","<b>Ownership Disclaimer:</b> I understand that the sanction of power supply does not confer or validate legal title or ownership of the property, as per the KERC Conditions of Supply.","check",{req:1,reqMsg:"Tick the box to accept the Ownership Disclaimer.",show:()=>isBBMP()&&S.f.noPtid})];
 /* Sub Division is fetched from Latitude/Longitude (read-only) and fills the Division.
    Only when the point is outside the mapped area can the applicant choose it. */
 /* Manual choice only inside BESCOM's area but away from the mapped reference points */
@@ -837,7 +848,7 @@ const miscDefs=()=>[
  F("locality","Name of the Locality","text",{max:80,check:vText(80)}),
  F("scheme","Government Scheme","select",{options:SAMPLE,tbd:1}),
  F("funding","Funding Agency","select",{options:SAMPLE,tbd:1}),
- F("nature","Nature of Business","select",{req:1,options:()=>natureOptions()}),
+ F("nature","Nature of Business/Activity","select",{req:1,options:()=>natureOptions()}),
  F("loadKw","Requested Load for Main Application","number",{req:1,im:"decimal",unit:"kW",conv:"hp",ph:"0",check:vLoad,hint:()=>"Enter in kW; the HP value is shown alongside (1 HP = 0.746 kW)."+(S.appType==="LT"?" LT: up to 50 kW.":S.appType==="HT"?" HT/EHT: above 50 kW.":"")}),
  /* Total Load: read-only, from the requested load (MC/MSB: sum of the connection rows in step 5) */
  F("totalLoad","Total Load","ro",{value:()=>totalLoadText(),ph:"Filled from the requested load",hint:totalLoadHint}),
@@ -865,7 +876,7 @@ const msbLoad=()=>{const t=S.conns.reduce((a,c)=>a+(+c.load||0)*Math.max(1,parse
 const msbTotalDefs=()=>[
  F("msbLoad","Total Load","ro",{value:()=>msbLoad()?msbLoad()+" kW":"",ph:"Sum of the connection rows",hint:()=>msbLoad()?hp(msbLoad()):"Load × no. of connections, for all rows"}),
  F("msbCount","Total number of connections","ro",{value:()=>String(msbCount()),hint:"Including connections with same details"})];
-const locDefs=()=>[...latDefs(),...officeDefs(),...buildingDefs(),...(isMSB()?[billingDef(),rebateDef()]:[])];
+const locDefs=()=>[...latDefs(),...officeDefs(),...(isMSB()?[billingDef(),rebateDef()]:[])];
 /* LEC details are optional, but a licence or permit number needs its date (and the other way round) */
 const lecDefs=()=>[
  F("lecName","LEC Name","text",{max:80,check:vName(2,80),req:()=>!!(S.f.lecLic||S.f.lecExp),hint:"Licensed Electrical Contractor"}),
@@ -882,7 +893,6 @@ const misc2Defs=()=>[
  F("siteType","Site Type","text",{max:40,check:vText(40)}),F("ownType","Ownership Type","text",{max:40,check:vText(40)}),
  F("siteArea","Area of Site","number",{req:1,im:"decimal",area:1,ph:"0",check:v=>vArea("Site area","siteArea")(v)||builtVsSite(),hint:"Choose m² or sq ft; the other unit is shown alongside."}),
  F("waterSrc","If IP Set Water Source","text",{max:40,check:vText(40)}),
- F("powerType","Type Of Power","select",{req:1,options:["Motive","Lighting","Light & Heat"]}),
  F("taxPayer","Is an Income Tax/Professional Tax payer/Employee of State Government Central Board/University/Aided Education institutions","radio",{options:["NO","YES"],wide:1}),
  F("licObtained","License/Permit Obtained","radio",{options:["NO","YES"]}),
  F("boardInst","Board/University/Aided Educational Institute","radio",{options:["NO","YES"]}),
@@ -899,7 +909,7 @@ const personDefs=()=>{const B=S.holder==="Business";return[
  F("phType","Phone Type","select",{options:["Mobile","LandLine"]}),
  F("phone","Phone Number","tel",{req:1,im:"tel",max:12,ph:()=>S.f.phType==="LandLine"?"08012345678":"9876543210",check:v=>vPhone(S.f.phType)(v),
    hint:()=>S.tempDetails&&S.f.phone===S.tempDetails["Phone Number"]?"✓ From Temporary Account "+S.tempDetails["Account Id"]:S.ekyc&&S.ekyc.mobile&&S.f.phone===S.ekyc.mobile?"✓ From Aadhaar eKYC":""}),
- F("idType","ID Type","select",{req:1,options:ID_TYPES}),
+ F("idType","ID Type","select",{req:1,options:ID_TYPES,info:"Choose the identity document you will upload as Identity Proof in Document Upload. The ID Number must match that document. Aadhaar is not listed, because it is already verified through eKYC."}),
  F("idNum","ID Number","text",{req:1,max:20,ph:()=>(ID_RULES[S.f.idType]||[])[2]||"",check:vIdNum}),
  F("joint","Joint","check",{hint:"Tick if the connection is in more than one name."}),
  F("others","other's Name","text",{req:1,wide:1,max:200,show:()=>!!S.f.joint,check:vOthers,hint:"For multiple names, use comma (,) to separate them. Do not enter the eKYC-completed name."}),
@@ -1021,7 +1031,7 @@ function rLocation(part){
     <div><span class="lbl">Phase *</span><select data-c="phase" data-i="${i}" aria-label="Phase" ${dis||(wantsThree(c.load)?"disabled":"")} ${wantsThree(c.load)?`title="Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW"`:""}>${opt(PHASES,c.phase)}</select><span class="hpline">${c.phase?"Voltage: "+voltFor(c.phase):""}</span></div>
     <div><span class="lbl">Same details</span><input type="number" min="1" inputmode="numeric" data-c="count" data-i="${i}" value="${esc(c.count)}" placeholder="1" aria-label="No. of connections with same details" ${lkC?"readonly":""}></div>
     <div style="text-align:right">${lkC?"":`<button class="btn sm" data-act="delConn" data-i="${i}" aria-label="Delete row ${i+1}" ${S.conns.length<2?"disabled":""}>✕</button>`}</div></div>`).join("");
-  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockBadge:""}</span>
+  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockBadge:""} ${fibtn("conns")}</span>${fipanel("conns","The primary connection is the main connection of the application. Its type sets the tariff: the Nature of Business/Activity options and the Rebate in Miscellaneous Details 1 follow it. Select Primary on one row.")}
    <div class="rows conn"><div class="rhead"><span>Primary</span><span>Connection Type *</span><span>Load in KW *</span><span>Phase *</span><span>No. with same details</span><span></span></div>${rows}</div>
    <div class="err"></div></div>${lkC?"":`<div class="sf" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addConn">+ Add connection</button></div>`}`+grid([billingDef(),...msbTotalDefs(),rebateDef()]);
 }
@@ -1081,8 +1091,8 @@ function rDocs(){
   <div class="meter"><span>Used ${(total/1048576).toFixed(2)} MB of 4 MB</span><div class="bar"><i style="width:${pct}%;${total>MAX_BYTES?"background:var(--err)":""}"></i></div></div>
   <div class="field" data-field="docs"><div class="rows docs"><div class="rhead"><span>Document</span><span>What to upload</span><span>File</span><span>Document Status</span></div>
   ${DOCS.map(d=>{const f=files[d.k];return `<div class="rrow" data-doc="${d.k}">
-    <div class="full"><b>${d.name}</b>${d.req?'<span class="req">*</span>':' <span class="hint">(optional)</span>'}</div>
-    <div class="full hint" style="color:var(--ink2)">${d.what}${d.warn?`<br><b style="color:var(--acc-ink)">${d.warn}</b>`:""}</div>
+    <div class="full"><b>${d.name}</b>${d.req?'<span class="req">*</span>':' <span class="hint">(optional)</span>'}${d.info?fibtn("doc_"+d.k):""}</div>
+    <div class="full hint" style="color:var(--ink2)">${d.what}${d.warn?`<br><b style="color:var(--acc-ink)">${d.warn}</b>`:""}${d.info?fipanel("doc_"+d.k,d.info):""}</div>
     <div><span class="btn sm filebtn">${f?"Change file":"Choose File"}<input type="file" data-doc="${d.k}" accept="${d.cam?"image/*,":""}${DOC_EXT.join(",")}" aria-label="Choose file for ${d.name}"></span></div>
     <div>${docErr[d.k]?`<span class="st bad">✕ ${esc(docErr[d.k])}</span>`:f?`<div class="dstat">${thumbBtn(d.k)}<div style="min-width:0"><span class="st ok">✓ ${esc(f.name)} (${(f.size/1024).toFixed(0)} KB)${d.k==="geoPhoto"&&S.f.geoPhotoState==="ok"?" · location read":""}</span>
       <div class="dacts"><button class="btn sm view" data-act="viewDoc" data-k="${d.k}">👁 View</button><button class="btn sm ghost" data-act="delDoc" data-k="${d.k}">Remove</button></div></div></div>`:`<span class="st">Not uploaded</span>`}</div></div>`;}).join("")}
@@ -1114,9 +1124,9 @@ function rReview(){
    [0,[["Verified by",S.ekyc?S.ekyc.name:""],["Date and time",S.ekyc?S.ekyc.at:""]].filter(r=>r[1])],
    [SEC_APP,[["Application type",typeLabel()],["Business / Personal",S.holder],["Connection",S.term],["Temporary Account Id",S.tempDetails?S.f.tempId:S.tempSkipped?"Skipped":""]].filter(r=>r[1])],
    [SEC_APPL,reviewRows(personDefs())],
-   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),...supplyDefs(),...buildingDefs()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs(),rebateDef()]):[])]],
+   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),...supplyDefs()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs(),rebateDef()]):[])]],
    [SEC_CONTACT,S.f.c_same?[["Contact address","Same as the supply address"]]:reviewRows(corrDefs())],
-   [SEC_MISC,reviewRows(miscDefs())],
+   [SEC_MISC,reviewRows([...miscDefs(),...buildingDefs()])],
    [6,reviewRows(lecDefs())],
    [7,reviewRows(misc2Defs())],
    [SEC_DOCS,DOCS.map(d=>[d.name,files[d.k]?files[d.k].name:""]).filter(r=>r[1])]];
@@ -1136,7 +1146,7 @@ const SECS=[
  {r:rPersonalStep,v:vPersonal,sum:()=>[S.holder==="Business"?S.f.company:S.f.applicantName,S.f.email].filter(Boolean).join(" · ")},
  {r:rSupply,v:vSupply,sum:()=>[[S.f.s_taluk,S.f.s_district,S.f.s_pin].filter(Boolean).join(", "),S.f.section?`${S.f.section} (${soNo(S.f.section)})`:""].filter(Boolean).join(" · ")},
  {r:rContact,v:()=>checkDefs(corrDefs()),sum:()=>S.f.c_same?"Same as supply address":[S.f.c_a1,S.f.c_city,S.f.c_state].filter(Boolean).join(", ")},
- {r:()=>grid(miscDefs())+rMeter(),v:()=>checkDefs(miscDefs()),sum:()=>[isMSB()?"":LABEL(S.f.psr),totalLoad()?totalLoad()+" KW":""].filter(Boolean).join(" · ")},
+ {r:()=>grid(miscDefs())+`<h3 class="subh"><span>🏢</span>Building Details</h3>${grid(buildingDefs())}`+rMeter(),v:()=>checkDefs([...miscDefs(),...buildingDefs()]),sum:()=>[isMSB()?"":LABEL(S.f.psr),totalLoad()?totalLoad()+" KW":""].filter(Boolean).join(" · ")},
  {defs:lecDefs,optional:1,sum:()=>S.f.lecName||"Not provided"},
  {defs:misc2Defs,sum:()=>S.f.siteArea?`Site area ${areaText("siteArea")}`:""},
  {r:rDocs,v:vDocs,sum:()=>`${DOCS.filter(d=>files[d.k]).length} of ${DOCS.length} uploaded`},
@@ -1151,12 +1161,11 @@ function vPersonal(){const e=checkDefs(personDefs());
 /* One section: personal details, power supply address, contact address */
 /* Personal Details */
 function rPersonalStep(){return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Only the Phone Number and Contact Address can be changed. To edit everything, go back to Application Details and select Skip.</div>`:""}${rPersonal()}`;}
-/* Power Supply Required at (Address): geo-tagged photo first, then address, building details (and MC/MSB connections) */
+/* Power Supply Required at (Address): geo-tagged photo first, then address (and MC/MSB connections). Building details are in Miscellaneous Details 1. */
 function vSupply(){return [...checkDefs(supplyDefs()),...vLocation()];}
 function rSupply(){
   return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Only the Phone Number and Contact Address can be changed. To edit everything, go back to Application Details and select Skip.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📷</span>Geo-Tagged Building/Site Photo</h3><div class="locwrap">${rLocation("top")}</div>
    <h3 class="subh"><span>⚡</span>Power Supply Required at (Address)</h3>${grid(supplyDefs())}
-   <h3 class="subh"><span>🏢</span>Building Details</h3>${grid(buildingDefs())}
    ${isMSB()?`<h3 class="subh"><span>🔌</span>Connections</h3>${rLocation("conns")}`:""}`;
 }
 /* Contact Address is its own step, right after the applicant and address step */
@@ -1260,7 +1269,7 @@ const DEMO_BASE={gender:"Male",email:"demo.applicant@example.com",phType:"Mobile
   s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",stilt:"No",floors:"2",area:"120",areaU:"m²",
   c_same:"Yes",c_country:"India",c_state:"Karnataka",c_pin:"560013",c_district:"Bengaluru Urban",c_taluk:"Bengaluru North",c_city:"Bengaluru",
   c_a1:"No. 12, 3rd Cross, HMT Layout",c_a2:"Near Jalahalli Cross",billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",
-  lecName:"Demo Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",siteArea:"200",siteAreaU:"m²",powerType:"Light & Heat"};
+  lecName:"Demo Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",siteArea:"200",siteAreaU:"m²"};
 const DEMOS={
   domestic:{label:"Domestic LT1 · 3 kW",note:"Personal · Single Phase allowed",appType:"LT",holder:"Personal",name:"Ravi Kumar",
     f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",rebate:"Not opting for rebate"}},
@@ -1339,6 +1348,7 @@ const A={
     /* Demo: Aadhaar-linked mobile returned by eKYC */
     S.ekyc.mobile="9876543210";if(!S.f.phone){S.f.phone=S.ekyc.mobile;S.f.phType="Mobile";}
     S.f.applicantName=S.ekyc.name;delete S.f.aadhaar;delete S.f.otp;save();renderAll();},
+  finfo(el){const k=el.dataset.k;UI.finfo=UI.finfo===k?"":k;renderSec(S.step);document.querySelector(`#sec-${S.step} .fibtn[data-k="${k}"]`)?.focus({preventScroll:true});},
   info(el){UI.info=UI.info===el.dataset.v?"":el.dataset.v;renderSec(1);document.querySelector(`#sec-1 .ibtn[data-v="${el.dataset.v}"]`)?.focus({preventScroll:true});},
   pickType(el){const v=el.dataset.v,changed=S.appType!==v;if(changed){const wasMC=S.appType==="MCMSB";S.appType=v;S.mcKind="";
       if(S.tempDetails){clearTempData();S.term="";S.tempSkipped=false;}else if(wasMC){S.term="";S.tempSkipped=false;}
