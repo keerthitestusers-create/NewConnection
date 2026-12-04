@@ -118,6 +118,13 @@ input[readonly]{background:var(--bg);color:var(--ink2)}
 .vb iframe{width:100%;height:75vh;border:0;background:#fff}
 .vb .note{padding:24px;text-align:center}
 .rrow input.fixed1{background:#f3f6fc;border-style:dashed;color:var(--ink2)}
+.mapbox{width:min(860px,96vw);max-height:94vh;display:flex;flex-direction:column}
+.mapc{height:min(460px,60vh);margin:0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#eef2f8;position:relative}
+.mp-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2);font-size:13px;padding:20px;text-align:center}
+.mp-read{margin:8px 14px 0;font-size:13px;color:var(--ink2)}.mp-bad{color:#b42318;font-weight:600;margin-left:6px}
+.mp-pin{background:none;border:0}.mp-pin span{display:block;font-size:34px;line-height:36px;text-align:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));cursor:grab}
+.mapbox .vh{display:flex;justify-content:space-between;align-items:center}
+.mapbox .vh b{white-space:normal;overflow:visible;text-overflow:clip;flex:1;min-width:0}
 .tedit{margin-left:6px;padding:1px 9px;font-size:11px;vertical-align:1px}
 .lockb{display:inline-block;margin-left:8px;font-size:10.5px;font-weight:600;color:var(--acc-ink);background:var(--acc-bg);border-radius:20px;padding:1px 8px;vertical-align:1px}
 .field.locked input,.field.locked select{background:#f3f6fc;border-style:dashed;color:var(--ink2)}
@@ -1092,9 +1099,9 @@ function rPersonal(){return grid(personDefs());}
 function rLocation(part){
   const gp=files.geoPhoto, st=S.f.geoPhotoState;
   const geo=`<div class="panel geo" data-field="geoPhoto" style="margin-top:0"><h3>Upload the Geo-Tagged Building/Site photo</h3>
-    <p class="note" style="margin:0 0 10px">Take or choose a photo of the building with location turned on. Latitude and Longitude are read from the photo, and the Sub Division and Section Office are found from them.</p>
+    <p class="note" style="margin:0 0 10px">Take or choose a photo of the building with location turned on. Latitude and Longitude are read from the photo, and the Sub Division and Section Office are found from them. You can also choose the location on a map by dragging the pin.</p>
     <div class="inline wrap"><span class="btn filebtn">📷 ${gp?"Change photo":"Take / choose photo"}<input type="file" data-geo="1" accept="image/*,.jpg,.jpeg,.jpe,.jfif" aria-label="Geo-Tagged Building/Site photo"></span>
-      ${tempLocked("lat")?"":`<button class="btn" data-act="geo">⌖ Use my current location</button>`}</div>${tempLocked("lat")?`<div class="hint" style="margin-top:6px">🔒 Latitude and Longitude come from the Temporary Account. The photo is still needed for Document Upload.</div>`:""}
+      ${tempLocked("lat")?"":`<button class="btn" data-act="geo">⌖ Use my current location</button><button class="btn" data-act="mapPick">📍 Choose on map</button>`}</div>${tempLocked("lat")?`<div class="hint" style="margin-top:6px">🔒 Latitude and Longitude come from the Temporary Account. The photo is still needed for Document Upload.</div>`:""}
     ${docErr.geoPhoto?`<div class="st bad" style="margin-top:8px">✕ ${esc(docErr.geoPhoto)}</div>`:""}
     ${gp?`<div class="st ${st==="ok"?"ok":st==="nogps"?"bad":""}" style="margin-top:8px">${st==="ok"?"✓ Location read from":st==="nogps"?"⚠ No location found in":"Selected:"} ${esc(gp.name)}${st==="nogps"?". Turn on location for the camera and retake it, or type the Latitude and Longitude below.":""} <button class="btn sm view" data-act="viewDoc" data-k="geoPhoto">👁 View</button></div><div style="margin-top:8px">${thumbBtn("geoPhoto")}</div>`:""}
     <div class="hint" style="margin-top:6px">This photo is also used as the Geo-Tagged Building/Site photo in Document Upload.</div><div class="err"></div></div>`;
@@ -1492,6 +1499,7 @@ const A={
   delPhone(el){const j=+el.dataset.j,n=S.xpn||0;for(let x=j;x<n-1;x++)S.f["xphone"+x]=S.f["xphone"+(x+1)];delete S.f["xphone"+(n-1)];S.xpn=n-1;save();renderSec(S.step);},
   addConn(){S.conns.push({type:"",load:"",phase:"",volt:"",count:""});after(SEC_LOC);renderSec(SEC_MISC);},
   delConn(el){const i=+el.dataset.i;S.conns.splice(i,1);if(S.primary>=S.conns.length)S.primary=0;else if(S.primary>i)S.primary--;after(SEC_LOC);renderSec(SEC_MISC);},
+  mapPick(b){openMapPicker(b);},
   geo(b){if(!navigator.geolocation)return alert("Location is not available in this browser.");b.textContent="Locating…";
     navigator.geolocation.getCurrentPosition(p=>{S.f.lat=p.coords.latitude.toFixed(6);S.f.lng=p.coords.longitude.toFixed(6);geofence();after(SEC_LOC);renderSec(SEC_MISC);},
       ()=>{b.textContent="⌖ Use my current location";alert("Couldn't get your location. Enter it by hand.");},{timeout:10000});},
@@ -1523,6 +1531,50 @@ function submit(){
     path:[typeLabel(),S.term,S.holder].join(" · "),name:S.holder==="Business"?S.f.company:S.f.applicantName,
     so:`${S.f.section} · ${soNo(S.f.section)}`,sd:`${S.f.subdiv} · ${divisionOf(S.f.subdiv)}`};
   save();window.scrollTo(0,0);renderDone();
+}
+
+/* ---------- Choose the location on a map (drag the pin) ----------
+   Uses Leaflet and OpenStreetMap tiles, loaded the first time the map is opened. */
+const LEAFLET={css:"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",cssSri:"sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=",
+  js:"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",jsSri:"sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="};
+let leafletP=null;
+function loadLeaflet(){
+  if(window.L)return Promise.resolve();
+  if(leafletP)return leafletP;
+  const one=(el)=>new Promise((ok,bad)=>{el.onload=()=>ok();el.onerror=()=>bad();document.head.appendChild(el);});
+  const l=document.createElement("link");l.rel="stylesheet";l.href=LEAFLET.css;l.integrity=LEAFLET.cssSri;l.crossOrigin="";
+  const sc=document.createElement("script");sc.src=LEAFLET.js;sc.integrity=LEAFLET.jsSri;sc.crossOrigin="";
+  leafletP=Promise.all([one(l),one(sc)]).catch(e=>{leafletP=null;throw e;}); /* wait for the CSS too, so the map lays out */
+  return leafletP;
+}
+const BLR=[12.9716,77.5946];
+function openMapPicker(opener){
+  const la0=parseCoord(S.f.lat,"lat"),lo0=parseCoord(S.f.lng,"lng"),has=!isNaN(la0)&&!isNaN(lo0)&&inBescom(la0,lo0);
+  let pos=has?[la0,lo0]:BLR.slice();
+  const v=document.createElement("div");v.className="viewer";v.setAttribute("role","dialog");v.setAttribute("aria-modal","true");v.setAttribute("aria-labelledby","mp-t");
+  v.innerHTML=`<div class="vbox mapbox"><div class="vh"><b id="mp-t">📍 Choose the location on the map</b><button class="btn sm mp-x" aria-label="Close">✕</button></div>
+    <p class="note" style="margin:10px 14px 8px">Drag the pin to the building, or click on the map to move it there. Zoom in for a closer look.</p>
+    <div class="mapc" id="mp-map"><div class="mp-load">Loading map…</div></div>
+    <div class="mp-read" aria-live="polite"></div>
+    <div class="cbf"><button class="btn mp-no">Cancel</button><button class="btn pri mp-ok">Use this location</button></div></div>`;
+  const read=v.querySelector(".mp-read"),okB=v.querySelector(".mp-ok");
+  const show=()=>{const inB=inBescom(pos[0],pos[1]);
+    read.innerHTML=`Latitude <b>${pos[0].toFixed(6)}</b> · Longitude <b>${pos[1].toFixed(6)}</b>${inB?"":` <span class="mp-bad">Outside BESCOM's service area</span>`}`;okB.disabled=!inB;};
+  const close=()=>{v.remove();document.removeEventListener("keydown",k);if(opener&&opener.focus)opener.focus();};
+  const k=e=>{if(e.key==="Escape")close();};
+  v.addEventListener("click",e=>{if(e.target===v||e.target.closest(".mp-no,.mp-x"))close();
+    else if(e.target.closest(".mp-ok")&&!okB.disabled){S.f.lat=pos[0].toFixed(6);S.f.lng=pos[1].toFixed(6);geofence();close();after(SEC_LOC);renderSec(SEC_MISC);}});
+  document.addEventListener("keydown",k);document.body.appendChild(v);show();v.querySelector(".mp-x").focus();
+  loadLeaflet().then(()=>{
+    const box=v.querySelector("#mp-map");if(!box.isConnected)return;box.innerHTML="";
+    const map=L.map(box).setView(pos,has?17:12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
+    const pin=L.marker(pos,{draggable:true,autoPan:true,title:"Drag to the building",keyboard:true,
+      icon:L.divIcon({className:"mp-pin",html:'<span aria-hidden="true">📍</span>',iconSize:[36,36],iconAnchor:[18,34]})}).addTo(map);
+    pin.on("drag dragend",()=>{const q=pin.getLatLng();pos=[q.lat,q.lng];show();});
+    map.on("click",e=>{pin.setLatLng(e.latlng);pos=[e.latlng.lat,e.latlng.lng];show();});
+    v._map=map;setTimeout(()=>map.invalidateSize(),50);
+  }).catch(()=>{const box=v.querySelector("#mp-map");if(box)box.innerHTML=`<div class="mp-load">The map could not be loaded. Check the internet connection, or type the Latitude and Longitude.</div>`;okB.disabled=true;});
 }
 
 /* ---------- Confirmation dialog ---------- */
