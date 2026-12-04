@@ -668,7 +668,7 @@ function geofence(){
 
 /* ---------- Details fetched from a Temporary Account ----------
    SAMPLE record: replace tempRecord() with the call to the temporary-account service.
-   Everything fetched is locked, except Phone Number and the Contact Address. */
+   Everything fetched is locked, except Phone Number and the Contact Address; some details have an Edit button (tempGroups). */
 function tempRecord(id){
   const name=(S.ekyc&&S.ekyc.name)||"Demo Applicant";
   const f={applicantName:name,gender:"Male",email:"applicant@example.com",phType:"Mobile",phone:"9845012345",idType:"PAN",idNum:"ABCDE1234F",
@@ -684,11 +684,12 @@ function tempRecord(id){
     :[{type:"Domestic - LT1",load:"5",phase:"Single Phase",volt:"230 V",count:"8"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"2"}]};
 }
 const TEMP_EDITABLE=/^(phone|phType|c_.*)$/;
-/* JVS: these fetched details stay locked until the applicant selects Edit */
-const TEMP_EDIT_GROUPS={email:["email"],conns:["conns"],billing:["billing"],nature:["nature"],bldg:["stilt","floors","area","areaU","siteArea","siteAreaU"]};
-const tempGroup=k=>isA()?Object.keys(TEMP_EDIT_GROUPS).find(g=>TEMP_EDIT_GROUPS[g].includes(k)):undefined;
+/* These fetched details stay locked until the applicant selects Edit */
+/* Both forms. Area of Site is part of Building Details only in JVS (in the Other form it is in Miscellaneous Details 2). */
+const tempGroups=()=>({email:["email"],conns:["conns"],billing:["billing"],nature:["nature"],bldg:["stilt","floors","area","areaU",...(isA()?["siteArea","siteAreaU"]:[])]});
+const tempGroup=k=>{const G=tempGroups();return Object.keys(G).find(g=>G[g].includes(k));};
 const tempLocked=k=>!!(S.tempDetails&&S.tempKeys&&S.tempKeys.includes(k)&&!TEMP_EDITABLE.test(k.replace(/U$/,""))&&!(tempGroup(k)&&(S.tempEdit||[]).includes(tempGroup(k))));
-const tempEditBtn=k=>{const g=tempGroup(k);if(g==="bldg"&&k!==TEMP_EDIT_GROUPS.bldg[0])return ""; /* one Edit for all Building Details */
+const tempEditBtn=k=>{const g=tempGroup(k);if(g==="bldg"&&k!==tempGroups().bldg[0])return ""; /* one Edit for all Building Details */
   return g?` <button type="button" class="btn sm tedit" data-act="tempEdit" data-g="${g}" aria-label="Edit this detail">✎ Edit</button>`:"";};
 const lockWith=k=>lockBadge+tempEditBtn(k);
 /* Remove everything that was filled from a Temporary Account */
@@ -1245,11 +1246,11 @@ function vPersonal(){const e=checkDefs(personDefs());
   return e;}
 /* One section: personal details, power supply address, contact address */
 /* Personal Details */
-function rPersonalStep(){return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. ${isA()?"Phone Number and Contact Address can be changed. Email, Connections, Type of Billing, Nature of Business/Activity and Building Details can be changed with <b>Edit</b>.":"Only the Phone Number and Contact Address can be changed."} To edit everything, go back to Application Details and select Skip.</div>`:""}${rPersonal()}`;}
+function rPersonalStep(){return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Phone Number and Contact Address can be changed. Email, Connections, Type of Billing, Nature of Business/Activity and Building Details can be changed with <b>Edit</b>. To edit everything, go back to Application Details and select Skip.</div>`:""}${rPersonal()}`;}
 /* Power Supply Required at (Address): geo-tagged photo first, then address (and MC/MSB connections). Building details are in Miscellaneous Details 1. */
 function vSupply(){return [...checkDefs(supplyDefs()),...vLocation()];}
 function rSupply(){
-  return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. ${isA()?"Phone Number and Contact Address can be changed. Email, Connections, Type of Billing, Nature of Business/Activity and Building Details can be changed with <b>Edit</b>.":"Only the Phone Number and Contact Address can be changed."} To edit everything, go back to Application Details and select Skip.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📷</span>Geo-Tagged Building/Site Photo</h3><div class="locwrap">${rLocation("top")}</div>
+  return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Phone Number and Contact Address can be changed. Email, Connections, Type of Billing, Nature of Business/Activity and Building Details can be changed with <b>Edit</b>. To edit everything, go back to Application Details and select Skip.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📷</span>Geo-Tagged Building/Site Photo</h3><div class="locwrap">${rLocation("top")}</div>
    <h3 class="subh"><span>⚡</span>Power Supply Required at (Address)</h3>${grid(supplyDefs())}
    ${isMSB()?`<h3 class="subh"><span>🔌</span>Connections</h3>${rLocation("conns")}`:""}`;
 }
@@ -1463,7 +1464,7 @@ const A={
     after(1,true);},
   pickTerm(el){if(S.term!==el.dataset.v){S.term=el.dataset.v;if(S.term==="Temporary"){clearTempData();S.tempSkipped=false;}}after(SEC_APP,true);},
   tempEdit(el){S.tempEdit=[...new Set([...(S.tempEdit||[]),el.dataset.g])];save();renderSec(S.step);
-    const f=TEMP_EDIT_GROUPS[el.dataset.g][0];(document.getElementById("f_"+f)||document.querySelector('[data-field="'+f+'"] input,[data-field="'+f+'"] select'))?.focus();},
+    const f=tempGroups()[el.dataset.g][0];(document.getElementById("f_"+f)||document.querySelector('[data-field="'+f+'"] input,[data-field="'+f+'"] select'))?.focus();},
   getDetails(){const id=(S.f.tempId||"").trim();if(!id)return showErrors(SEC_APP,[["tempId","Enter a Temporary Account Id, or select Skip."]]);{const m=vCode("Temporary Account Id",6,20)(id);if(m)return showErrors(SEC_APP,[["tempId",m]]);}
     /* SAMPLE lookup: replace with the call to the temporary-account service */
     const rec=tempRecord(id), name=rec.f.applicantName, phone=rec.f.phone;
