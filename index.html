@@ -464,7 +464,7 @@ const NATURE=["Renovations","Welding","Advertisements /Hoardings","Borewell digg
 const NB_LT1_DOMESTIC=["Consultancy - Legal Matters-LT1","Chawki Rearing-LT1","Dhobis-LT1","Guest Houses And Travelers Bungalows - Govt-LT1","Beauty Parlours-LT1","Religious Institutions - Others-LT1","Seminaries-LT1","Educational Institutions - Local bodies","LT1 Special Schemes","Hostels- Educational Institutions-LT1","Religious Installations - Mutt-LT1","Sulabh And Nirmal Souchalayas-LT1","Consultancy - Medicine-LT1"];
 const NB_LT1_EDUCATION=["Consultancy - Legal Matters-LT1","Chawki Rearing-LT1","Dhobis-LT1","Guest Houses And Travelers Bungalows - Govt-LT1","Beauty Parlours-LT1","Religious Institutions - Others-LT1","Seminaries-LT1","Educational Institutions - Local bodies","LT1 Special Schemes"];
 const NB_LT2=["Educational Institutions - Private","Educational Institutions - Aided Institutions","Private Hospitals","Educational Institutions - Unaided","Nursing Homes"];
-const NATURE_BY_TARIFF={"Domestic-LT1":NB_LT1_DOMESTIC,"Domestic - LT1":NB_LT1_DOMESTIC,"Education-LT1":NB_LT1_EDUCATION,
+const NATURE_BY_TARIFF={"EVC-Station-LT6C":["Electric Vehicle Charging Station-LT6C"],"Electric Vehicle Charging - LT6C":["Electric Vehicle Charging Station-LT6C"],"Domestic-LT1":NB_LT1_DOMESTIC,"Domestic - LT1":NB_LT1_DOMESTIC,"Education-LT1":NB_LT1_EDUCATION,
   "Educational Institutions - LT2":NB_LT2,"Hospital-LT2":NB_LT2,
   "Agricultural - IP sets LT4":["Agricultural Pump Sets With Sprinklers"],
   "Commercial - LT3":["Battery Charging Units-LT3","Mess-LT3","Petrol-LT3","Service Stations/ Garages-LT3","Telephone Exchanges. T.V. Stations-LT3","Private Advertising Posts / Sign Boards-LT3","All Offices-LT3","Bus Shelters With Advertising Boards-LT3","Beauty Parlours-LT3","Clubs-LT3","Computer Centres-LT3","Ice Cream Parlours-LT3","Microwave Stations-LT3","Permanent Cinemas/ Semi Permanent Cinemas-LT3"],
@@ -523,7 +523,7 @@ const TIERS_JVS=[
  {id:"MCMSB",code:"Multiple Connection",name:"More than one connection",best:"Several connections in one building: LT1 Domestic or LT3 Commercial",load:"Entered per connection; total below 18 kW",volt:"As per each connection",terms:"Permanent only"}];
 const tiers=()=>isA()?TIERS_JVS:TIERS;
 /* JVS is only for LT1 Domestic and LT3 Commercial, for loads up to 18 kW (excluding 18 kW) */
-const JVS_PSR=["Domestic-LT1","Commercial - LT3"], JVS_CONN_TYPES=["Domestic - LT1","Commercial - LT3"], JVS_MAX_KW=18;
+const JVS_PSR=["Domestic-LT1","Commercial - LT3","EVC-Station-LT6C"], JVS_CONN_TYPES=["Domestic - LT1","Commercial - LT3","Electric Vehicle Charging - LT6C"], JVS_MAX_KW=18;
 /* Friendlier display names (stored value stays the tariff code) */
 const RENAME={"Domestic-LT1":"Supply to House (Domestic - LT1)","Domestic - LT1":"Supply to House (Domestic - LT1)"};
 const LABEL=o=>RENAME[o]||o;
@@ -1334,12 +1334,27 @@ const DEMOS={
     f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",rebate:"Not opting for rebate"}},
   commercial:{label:"Commercial LT3 · 10 kW",note:"Business · Three Phase locked",appType:"LT",holder:"Business",name:"Anita Rao",
     f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",area:"300"}},
-  msb:{label:"MC/MSB · 4 connections",jvsLabel:"Multiple Connection · 3 connections",note:"Permanent · connection rows",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
+  msb:{label:"MC/MSB · 4 connections",note:"Permanent · connection rows",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
     f:{nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",floors:"4",area:"450",siteArea:"300"},
     conns:[{type:"Domestic - LT1",load:"3",phase:"Single Phase",volt:"230 V",count:"3"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"1"}]},
   errors:{label:"Errors case",note:"Wrong values, to see the error messages",appType:"LT",holder:"Personal",name:"Test Errors",
     f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"8",phase:"Single Phase",volt:"230 V",phone:"12345",idNum:"ABCDE1234",email:"not-an-email",
        lat:"15.900000 N",s_pin:"5600",c_pin:"5600"}}};
+/* JVS demo scenarios: tariffs and loads allowed in JVS (below 18 kW) */
+const DEMOS_JVS={
+  domestic:{label:"Domestic LT1 · 3 kW",note:"Single · Personal · Single Phase allowed",appType:"LT",holder:"Personal",name:"Ravi Kumar",
+    f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",rebate:"Not opting for rebate",aeh:"AEH"}},
+  commercial:{label:"Commercial LT3 · 10 kW",note:"Single · Business · Three Phase locked",appType:"LT",holder:"Business",name:"Anita Rao",
+    f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",area:"300",aeh:"Non AEH"}},
+  evc:{label:"EVC Station LT6C · 15 kW",note:"Single · Business · Three Phase locked",appType:"LT",holder:"Business",name:"Kiran Shetty",
+    f:{psr:"EVC-Station-LT6C",nature:"Electric Vehicle Charging Station-LT6C",loadKw:"15",phase:"Three Phase",volt:"440 V",company:"Demo EV Charge Pvt Ltd",signatory:"Kiran Shetty",aeh:"Non AEH"}},
+  msb:{label:"Multiple Connection · 3 connections",note:"Permanent · connection rows · 16 kW total",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
+    f:{nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",floors:"3",area:"300",aeh:"Non AEH"},
+    conns:[{type:"Domestic - LT1",load:"3",phase:"Single Phase",volt:"230 V",count:"2"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"1"}]},
+  errors:{label:"Errors case",note:"Wrong values, including a load of 18 kW",appType:"LT",holder:"Personal",name:"Test Errors",
+    f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"18",phase:"Three Phase",volt:"440 V",phone:"12345",idNum:"ABCDE1234",email:"not-an-email",pan:"ABC12",
+       lat:"15.900000 N",s_pin:"5600",c_pin:"5600",siteArea:""}}};
+const demos=()=>isA()?DEMOS_JVS:DEMOS;
 /* Placeholder image with "DEMO" written on it */
 const demoFile=name=>new Promise(res=>{const c=document.createElement("canvas");c.width=480;c.height=300;const x=c.getContext("2d");
   x.fillStyle="#eef3fb";x.fillRect(0,0,480,300);x.strokeStyle="#1f3a68";x.lineWidth=6;x.strokeRect(3,3,474,294);
@@ -1348,7 +1363,7 @@ const demoFile=name=>new Promise(res=>{const c=document.createElement("canvas");
   c.toBlob(b=>res(new File([b],"DEMO-"+name.replace(/[^\w]+/g,"-")+".jpg",{type:"image/jpeg"})),"image/jpeg",0.85);});
 const demoCache={};let demoBusy=false;
 async function fillDemo(key){
-  const d=DEMOS[key];if(!d||demoBusy)return;demoBusy=true;
+  const d=demos()[key];if(!d||demoBusy)return;demoBusy=true;
   document.querySelectorAll(".demobar button").forEach(b=>b.disabled=true);
   try{
   const made=await Promise.all(DOCS.map(doc=>demoCache[doc.k]||(demoCache[doc.k]=demoFile(doc.name))));
@@ -1356,7 +1371,7 @@ async function fillDemo(key){
   S.appType=d.appType;S.holder=d.holder;S.term="Permanent";S.tempSkipped=true;
   Object.assign(S.f,DEMO_BASE,{applicantName:d.name},d.f);
   if(d.conns){S.conns=d.conns.map(c=>({...c}));S.primary=0;}
-  if(isA()){S.f.jvsTerms=true;S.f.pan=S.f.idNum;S.f.aeh="Non AEH";if(d.conns)S.conns[0].count="2";} /* JVS: terms accepted, PAN, total load below 18 kW */
+  if(isA()){S.f.jvsTerms=true;if(!("pan" in d.f))S.f.pan=S.f.idNum;} /* JVS: terms accepted; PAN same as the ID Number */
   geofence();
   Object.keys(files).forEach(k=>delete files[k]);Object.keys(docErr).forEach(k=>delete docErr[k]);
   DOCS.forEach((doc,i)=>files[doc.k]=made[i]);
@@ -1367,7 +1382,7 @@ async function fillDemo(key){
   }finally{demoBusy=false;document.querySelectorAll(".demobar button").forEach(b=>b.disabled=false);}
 }
 function rDemoBar(){return `<div class="demobar" role="region" aria-label="Demo data"><div class="in"><b>🧪 Demo mode</b><span class="hint">Fill the whole form with test data:</span>
-  ${Object.entries(DEMOS).map(([k,d])=>{const lb=isA()&&d.jvsLabel||d.label;return `<button type="button" class="btn sm" data-act="demo" data-v="${k}" aria-label="${esc(lb)}: ${esc(d.note)}" title="${esc(d.note)}">${esc(lb)}</button>`;}).join("")}</div></div>`;}
+  ${Object.entries(demos()).map(([k,d])=>{const lb=d.label;return `<button type="button" class="btn sm" data-act="demo" data-v="${k}" aria-label="${esc(lb)}: ${esc(d.note)}" title="${esc(d.note)}">${esc(lb)}</button>`;}).join("")}</div></div>`;}
 /* ---------- Small text PDF built in the browser (user manual demo, declaration) ---------- */
 function downloadPdf(fileName,title,paras){
   const NL=String.fromCharCode(10),BS=String.fromCharCode(92);
