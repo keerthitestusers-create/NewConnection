@@ -522,8 +522,8 @@ const TIERS=[
 /* JVS (Janasnehi Vidyuth Sevegalu) form: Single or Multiple Connection instead of LT, HT/EHT and MC/MSB.
    Internally Single works as LT and Multiple Connection as MC/MSB (connection rows). */
 const TIERS_JVS=[
- {id:"LT",code:"Single",name:"Single connection",best:"One connection: LT1 Domestic or LT3 Commercial",load:"Below 18 kW",volt:"230 V single phase or 440 V three phase",terms:"Temporary or Permanent"},
- {id:"MCMSB",code:"Multiple Connection",name:"More than one connection",best:"Several connections in one building: LT1 Domestic or LT3 Commercial",load:"Entered per connection; total below 18 kW",volt:"As per each connection",terms:"Permanent only"}];
+ {id:"LT",code:"Single",name:"Single connection",best:"One connection: LT1 Domestic or LT3 Commercial",load:"Below 18 kW",volt:"230 V single phase or 440 V three phase",terms:"Permanent with a Temporary Account Id; Temporary if skipped"},
+ {id:"MCMSB",code:"Multiple Connection",name:"More than one connection",best:"Several connections in one building: LT1 Domestic or LT3 Commercial",load:"Entered per connection; total below 18 kW",volt:"As per each connection",terms:"Permanent with a Temporary Account Id; Temporary if skipped"}];
 const tiers=()=>isA()?TIERS_JVS:TIERS;
 /* JVS is only for LT1 Domestic and LT3 Commercial, for loads up to 18 kW (excluding 18 kW) */
 /* JVS load choices, as in the JVS portal (values in kW; below 18 kW) */
@@ -585,7 +585,7 @@ const DRAFT_KEY=isA()?"nc-draft-a":"nc-draft";
 function optUrl(o){const q=new URLSearchParams(location.search);q.delete("opt");if(o==="A")q.set("form","jvs");else q.delete("form");const t=q.toString();return location.pathname+(t?"?"+t:"");}
 function save(){try{const c=JSON.parse(JSON.stringify(S));NOSAVE.forEach(k=>delete c.f[k]);localStorage.setItem(DRAFT_KEY,JSON.stringify(c));
   $("#draftState").textContent="Draft saved "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY));if(d&&!d.submitted){S=Object.assign(fresh(),d);if(!S.holder)S.holder="Personal";if(S.appType==="MCMSB")S.term="Permanent";if(!S.f.c_country)S.f.c_country="India";if(!S.f.c_state&&S.f.c_country==="India")S.f.c_state="Karnataka";if(!S.f.phone&&d.phones&&d.phones[0])S.f.phone=d.phones[0].num;$("#draftState").textContent="Draft restored";}}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY));if(d&&!d.submitted){S=Object.assign(fresh(),d);if(!S.holder)S.holder="Personal";if(S.appType==="MCMSB"&&!isA())S.term="Permanent";if(!S.f.c_country)S.f.c_country="India";if(!S.f.c_state&&S.f.c_country==="India")S.f.c_state="Karnataka";if(!S.f.phone&&d.phones&&d.phones[0])S.f.phone=d.phones[0].num;$("#draftState").textContent="Draft restored";}}catch(e){}}
 
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -1026,6 +1026,10 @@ function rTerm(){
       ${S.tempDetails?`<div class="okbox" style="background:#fff;border-color:var(--line)"><div><dl class="kv">${Object.entries(S.tempDetails).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
         <div class="hint" style="margin-top:6px">✓ All details of the temporary connection have been filled in. Only the <b>Phone Number</b> and <b>Contact Address</b> can be changed. <span class="tbd">sample data</span></div></div></div>`:""}
 </div>`;
+  /* JVS: only the Temporary Account Id. Get Details => Permanent; Skip => Temporary */
+  if(isA()){const t=S.tempDetails?"Permanent":S.tempSkipped?"Temporary":"";
+    return (t?`<div class="field" data-field="term"><span class="flabel">Connection Type</span><div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>${t}</b><span>${t==="Permanent"?"Details fetched from the Temporary Account.":"No Temporary Account Id: applying for a Temporary connection."}</span></button></div></div>`:"")
+      +tempPanel("If you have a temporary connection, enter its Temporary Account Id and select Get Details: its details are filled in and the application is for a Permanent connection. Otherwise select Skip to apply for a Temporary connection.");}
   /* MC/MSB: Permanent only, already selected; no Temporary option */
   if(msb)return `<div class="field" data-field="term"><span class="flabel">Connection Type</span>
     <div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>Permanent</b><span>MC/MSB applications are always Permanent.</span></button></div></div>`
@@ -1101,7 +1105,7 @@ function rLocation(part){
     <div><span class="lbl">Phase *</span><select data-c="phase" data-i="${i}" aria-label="Phase" ${dis||(wantsThree(c.load)?"disabled":"")} ${wantsThree(c.load)?`title="Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW"`:""}>${opt(PHASES,c.phase)}</select><span class="hpline">${c.phase?"Voltage: "+voltFor(c.phase):""}</span></div>
     <div><span class="lbl">Same details</span><input type="number" min="1" inputmode="numeric" data-c="count" data-i="${i}" value="${esc(c.count)}" placeholder="1" aria-label="No. of connections with same details" ${lkC?"readonly":""}></div>
     <div style="text-align:right">${lkC?"":`<button class="btn sm" data-act="delConn" data-i="${i}" aria-label="Delete row ${i+1}" ${S.conns.length<2?"disabled":""}>✕</button>`}</div></div>`).join("");
-  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockBadge:""} ${fibtn("conns")}</span>${fipanel("conns","The primary connection is the main connection of the application. Its type sets the tariff: the Nature of Business/Activity options and the Rebate in Miscellaneous Details 1 follow it. Select Primary on one row.")}
+  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockBadge:""} ${fibtn("conns")}</span>${fipanel("conns","The primary connection is the main connection of the application. Its type sets the tariff: the Nature of Business/Activity options"+(isA()?"":" and the Rebate")+" in Miscellaneous Details 1 follow it. Select Primary on one row.")}
    <div class="rows conn"><div class="rhead"><span>Primary</span><span>Connection Type *</span><span>Load in KW *</span><span>Phase *</span><span>No. with same details</span><span></span></div>${rows}</div>
    <div class="err"></div></div>${lkC?"":`<div class="sf" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addConn">+ Add connection</button></div>`}`+grid([billingDef(),...msbTotalDefs(),rebateDef()]);
 }
@@ -1226,7 +1230,7 @@ const SECS=[
  {r:rReview,v:()=>S.f.declare?[]:[["declare","Tick the box to agree to the Declaration before submitting."]],sum:()=>S.f.declare?"Declaration accepted":""}];
 
 function vTerm(){const e=[];
-  if(isMSB()){if(!S.tempDetails&&!S.tempSkipped)e.push(["tempId","Enter a Temporary Account Id and select Get Details, or select Skip."]);return e;}
+  if(isA()||isMSB()){if(!S.tempDetails&&!S.tempSkipped)e.push(["tempId","Enter a Temporary Account Id and select Get Details, or select Skip."]);return e;}
   if(!S.term)e.push(["term","Choose Temporary or Permanent."]);
   else if(S.term==="Permanent"&&!S.tempDetails&&!S.tempSkipped)e.push(["tempId","Enter a Temporary Account Id and select Get Details, or select Skip."]);return e;}
 function vPersonal(){const e=checkDefs(personDefs());
@@ -1364,7 +1368,7 @@ const DEMOS_JVS={
     f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",area:"300",aeh:"Non AEH"}},
   evc:{label:"EVC Station LT6C · 15 kW",note:"Single · Business · Three Phase locked",appType:"LT",holder:"Business",name:"Kiran Shetty",
     f:{psr:"EVC-Station-LT6C",nature:"Electric Vehicle Charging Station-LT6C",loadKw:"15",phase:"Three Phase",volt:"440 V",company:"Demo EV Charge Pvt Ltd",signatory:"Kiran Shetty",aeh:"Non AEH"}},
-  msb:{label:"Multiple Connection · 3 connections",note:"Permanent · connection rows · 16 kW total",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
+  msb:{label:"Multiple Connection · 3 connections",note:"Connection rows · 16 kW total",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
     f:{nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",floors:"3",area:"300",aeh:"Non AEH",xphone0:"9845098450"},xpn:1,
     conns:[{type:"Domestic - LT1",load:"3",phase:"Single Phase",volt:"230 V",count:"2"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"1"}]},
   errors:{label:"Errors case",note:"Wrong values, to see the error messages",appType:"LT",holder:"Personal",name:"Test Errors",
@@ -1384,7 +1388,7 @@ async function fillDemo(key){
   try{
   const made=await Promise.all(DOCS.map(doc=>demoCache[doc.k]||(demoCache[doc.k]=demoFile(doc.name))));
   S=fresh();S.ekyc={name:d.name,at:new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),mobile:"9876543210"};
-  S.appType=d.appType;S.holder=d.holder;S.term="Permanent";S.tempSkipped=true;
+  S.appType=d.appType;S.holder=d.holder;S.term=isA()?"Temporary":"Permanent";S.tempSkipped=true; /* demos skip the Temporary Account Id */
   Object.assign(S.f,DEMO_BASE,{applicantName:d.name},d.f);
   if(d.conns){S.conns=d.conns.map(c=>({...c}));S.primary=0;}
   if(d.xpn)S.xpn=d.xpn;
@@ -1445,7 +1449,8 @@ const A={
   pickType(el){const v=el.dataset.v,changed=S.appType!==v;if(changed){const wasMC=S.appType==="MCMSB";S.appType=v;S.mcKind="";
       if(S.tempDetails){clearTempData();S.term="";S.tempSkipped=false;}else if(wasMC){S.term="";S.tempSkipped=false;}
       /* MC/MSB: Permanent by default, no Temporary option */
-      if(v==="MCMSB")S.term="Permanent";}
+      if(v==="MCMSB"&&!isA())S.term="Permanent";
+      if(isA()&&!S.tempDetails){S.term="";S.tempSkipped=false;}}
     UI.info=v; /* eligibility details follow the selected type */
     after(1,true);},
   pickTerm(el){if(S.term!==el.dataset.v){S.term=el.dataset.v;if(S.term==="Temporary"){clearTempData();S.tempSkipped=false;}}after(SEC_APP,true);},
@@ -1456,18 +1461,18 @@ const A={
     S.tempSkipped=false;S.holder=rec.holder;Object.assign(S.f,rec.f);S.tempKeys=Object.keys(rec.f);
     if(rec.conns){S.conns=rec.conns.map(c=>({...c}));S.primary=0;S.tempKeys.push("conns");}
     S.f.geoPhotoState="";geofence();S.tempKeys.push("subdiv","section");
-    if(isMSB())S.term="Permanent";
+    if(isMSB()||isA())S.term="Permanent";
     after(SEC_APP);},
   /* Skip: no Temporary Account Id. MC/MSB stays Permanent.
      The applicant first confirms the connection type the application will go ahead as. */
-  skipTemp(b){const term=isMSB()?"Permanent":(S.term||"Permanent");
+  skipTemp(b){const term=isA()?"Temporary":isMSB()?"Permanent":(S.term||"Permanent");
     confirmBox({title:"Confirm connection type",
       body:`<p>Without a Temporary Account Id, this application will be submitted as a</p>
         <div class="ctype ${term==="Temporary"?"tmp":"perm"}">${term==="Temporary"?"⏳":"🏠"} <b>${term} connection</b></div>
         <p class="note">${typeLabel()} · ${term}. You'll enter all the details yourself.</p>`,
       ok:`Confirm ${term} &amp; Next →`,opener:b,onOk:()=>A.doSkip()});},
   doSkip(){clearTempData();
-    S.tempSkipped=true;S.tempDetails=null;if(isMSB())S.term="Permanent";
+    S.tempSkipped=true;S.tempDetails=null;S.term=isA()?"Temporary":isMSB()?"Permanent":S.term;
     /* Skip moves straight on to Personal Details when Application Details is complete */
     const e=validate(SEC_APP);if(e.length){after(SEC_APP);return showErrors(SEC_APP,e);}goTo(SEC_APPL);},
   pickHolder(el){if(S.holder!==el.dataset.v){S.holder=el.dataset.v;invalidatePath();}after(el.closest("section").dataset.i|0,true);},
