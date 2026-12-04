@@ -680,7 +680,8 @@ function tempRecord(id){
     c_country:"India",c_state:"Karnataka",c_pin:"560013",c_district:"Bengaluru Urban",c_taluk:"Bengaluru North",c_city:"Bengaluru",c_a1:"No. 12, 3rd Cross, HMT Layout",c_a2:"Near Jalahalli Cross"};
   if(S.appType==="HT"){f.psr="Industrial - HT2a";f.loadKw="75";}
   else if(!isMSB()){f.psr="Domestic-LT1";f.loadKw="7.5";}
-  return {holder:"Personal",f,conns:isMSB()?[{type:"Domestic - LT1",load:"5",phase:"Single Phase",volt:"230 V",count:"8"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"2"}]:null};
+  return {holder:"Personal",f,conns:!isMSB()?null:isA()?[{type:"Domestic - LT1",load:"5",phase:"Single Phase",volt:"230 V",count:"1"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"1"}] /* JVS: total below 18 kW */
+    :[{type:"Domestic - LT1",load:"5",phase:"Single Phase",volt:"230 V",count:"8"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"2"}]};
 }
 const TEMP_EDITABLE=/^(phone|phType|c_.*)$/;
 /* JVS: these fetched details stay locked until the applicant selects Edit */
@@ -1469,6 +1470,8 @@ const A={
     S.tempDetails={"Account Id":id,"Name":name,"Phone Number":phone,Connection:isMSB()?"Temporary - MC/MSB":S.appType==="HT"?"Temporary - HT5":"Temporary - LT7",Status:"Active"};
     S.tempSkipped=false;S.holder=rec.holder;Object.assign(S.f,rec.f);S.tempKeys=Object.keys(rec.f);S.tempEdit=[];
     if(rec.conns){S.conns=rec.conns.map(c=>({...c}));S.primary=0;S.tempKeys.push("conns");}
+    /* JVS: the connection becomes Permanent, so the fetched Nature of Business/Activity must be one for the permanent tariff */
+    if(isA()&&!natureOptions().includes(S.f.nature))S.f.nature=natureOptions()[0]||"";
     S.f.geoPhotoState="";geofence();S.tempKeys.push("subdiv","section");
     if(isMSB()||isA())S.term="Permanent";
     after(SEC_APP);},
