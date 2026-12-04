@@ -535,9 +535,6 @@ const JVS_PSR=["Domestic-LT1","Commercial - LT3","EVC-Station-LT6C"], JVS_CONN_T
 /* Friendlier display names (stored value stays the tariff code) */
 const RENAME={"Domestic-LT1":"Supply to House (Domestic - LT1)","Domestic - LT1":"Supply to House (Domestic - LT1)"};
 const LABEL=o=>RENAME[o]||o;
-/* Rebate is offered only for these tariffs. Sample rules: replace with the official list. */
-const REBATE_TARIFFS=["Domestic-LT1","Domestic - LT1"];
-const REBATES=["Not opting for rebate","Solar water heater rebate"];
 /* Geo-fencing: SAMPLE reference points per Sub Division / Section Office.
    Replace with the real boundary data (polygons) from GIS. */
 const SUBDIV_GEO={"C1 RAJAJINAGARA IIND BLOCK":[12.991,77.552],"C2 MALLESHWARAM":[13.003,77.570],"C3 JALAHALLI":[13.046,77.548],"C4 HEBBALA":[13.036,77.597],
@@ -886,11 +883,9 @@ const officeDefs=()=>[
 /* Tariff currently selected: Power Supply Required For, or the primary MSB connection */
 const natureOptions=()=>NATURE_BY_TARIFF[tariff()]||NATURE;
 const tariff=()=>isMSB()?(S.conns[S.primary]||{}).type:S.f.psr;
-const rebateDef=()=>F("rebate","Rebate","select",{options:REBATES,tbd:1,wide:1,show:()=>!isA()&&REBATE_TARIFFS.includes(tariff()),hint:"Shown because a rebate is available for the selected tariff."});
 const miscDefs=()=>[
  F("psr","Power Supply Required For","select",{req:1,options:psrOptions,wide:1,show:()=>!isMSB()}),
  ...(isMSB()?[]:[billingDef()]),
- ...(isMSB()?[]:[rebateDef()]),
  F("pan","PAN Number","text",{req:1,max:10,ph:"ABCDE1234F",check:v=>/\s/.test(v)?PAN_SPACE:ID_RULES.PAN[0].test(v.toUpperCase())?idMatch("PAN","PAN Number",v):ID_RULES.PAN[1],show:()=>!isA()&&PAN_CATS.includes(S.f.psr)}),
  ...premiseDefs(),
  F("locality","Name of the Locality","text",{max:80,check:vText(80),show:()=>!isA()}),
@@ -927,7 +922,7 @@ const msbLoad=()=>{const t=S.conns.reduce((a,c)=>a+(+c.load||0)*Math.max(1,parse
 const msbTotalDefs=()=>[
  F("msbLoad","Total Load","ro",{value:()=>msbLoad()?msbLoad()+" kW":"",ph:"Sum of the connection rows",hint:()=>msbLoad()?hp(msbLoad()):"Load × no. of connections, for all rows"}),
  F("msbCount","Total number of connections","ro",{value:()=>String(msbCount()),hint:"Including connections with same details"})];
-const locDefs=()=>[...latDefs(),...officeDefs(),...(isMSB()?[billingDef(),rebateDef()]:[])];
+const locDefs=()=>[...latDefs(),...officeDefs(),...(isMSB()?[billingDef()]:[])];
 /* LEC details are optional, but a licence or permit number needs its date (and the other way round) */
 const lecDefs=()=>[
  F("lecName","LEC Name","text",{max:80,check:vName(2,80),req:()=>!!(S.f.lecLic||S.f.lecExp),hint:"Licensed Electrical Contractor"}),
@@ -1118,9 +1113,9 @@ function rLocation(part){
     <div><span class="lbl">Phase *</span><select data-c="phase" data-i="${i}" aria-label="Phase" ${dis||(wantsThree(c.load)?"disabled":"")} ${wantsThree(c.load)?`title="Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW"`:""}>${opt(PHASES,c.phase)}</select><span class="hpline">${c.phase?"Voltage: "+voltFor(c.phase):""}</span></div>
     <div><span class="lbl">Same details</span>${S.primary===i?`<input type="number" data-c="count" data-i="${i}" value="1" readonly class="fixed1" aria-label="No. of connections with same details: fixed at 1 for the primary connection" title="Fixed at 1 for the primary connection"><span class="hpline">Fixed at 1 for the primary</span>`:`<input type="number" min="1" inputmode="numeric" data-c="count" data-i="${i}" value="${esc(c.count)}" placeholder="1" aria-label="No. of connections with same details" ${lkC?"readonly":""}>`}</div>
     <div style="text-align:right">${lkC?"":`<button class="btn sm" data-act="delConn" data-i="${i}" aria-label="Delete row ${i+1}" ${S.conns.length<2?"disabled":""}>✕</button>`}</div></div>`).join("");
-  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockWith("conns"):""} ${fibtn("conns")}</span>${fipanel("conns","The primary connection is the main connection of the application. Its type sets the tariff: the Nature of Business/Activity options"+(isA()?"":" and the Rebate")+" in Miscellaneous Details 1 follow it. Select Primary on one row. No. with same details is fixed at 1 for the primary connection; add another row for more connections with the same details.")}
+  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockWith("conns"):""} ${fibtn("conns")}</span>${fipanel("conns","The primary connection is the main connection of the application. Its type sets the tariff: the Nature of Business/Activity options in Miscellaneous Details 1 follow it. Select Primary on one row. No. with same details is fixed at 1 for the primary connection; add another row for more connections with the same details.")}
    <div class="rows conn"><div class="rhead"><span>Primary</span><span>Connection Type *</span><span>Load in KW *</span><span>Phase *</span><span>No. with same details</span><span></span></div>${rows}</div>
-   <div class="err"></div></div>${lkC?"":`<div class="sf" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addConn">+ Add connection</button></div>`}`+grid([billingDef(),...msbTotalDefs(),rebateDef()]);
+   <div class="err"></div></div>${lkC?"":`<div class="sf" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addConn">+ Add connection</button></div>`}`+grid([billingDef(),...msbTotalDefs()]);
 }
 /* ---------- Meter stock at the Section Office ----------
    SAMPLE stock: generated from the Section Office and meter type so it is stable.
@@ -1213,7 +1208,7 @@ function rReview(){
    [0,[["Verified by",S.ekyc?S.ekyc.name:""],["Date and time",S.ekyc?S.ekyc.at:""]].filter(r=>r[1])],
    [SEC_APP,[["Application type",typeLabel()],["Business / Personal",S.holder],["Connection",S.term],["Temporary Account Id",S.tempDetails?S.f.tempId:S.tempSkipped?"Skipped":""]].filter(r=>r[1])],
    [SEC_APPL,reviewRows(personDefs())],
-   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),...supplyDefs()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs(),rebateDef()]):[])]],
+   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),...supplyDefs()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs()]):[])]],
    [SEC_CONTACT,S.f.c_same?[["Contact address","Same as the supply address"]]:reviewRows(corrDefs())],
    [SEC_MISC,reviewRows([...miscDefs(),...buildingDefs()])],
    [6,reviewRows(lecDefs())],
@@ -1364,7 +1359,7 @@ const DEMO_BASE={gender:"Male",email:"demo.applicant@example.com",phType:"Mobile
   lecName:"Demo Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",siteArea:"200",siteAreaU:"m²"};
 const DEMOS={
   domestic:{label:"Domestic LT1 · 3 kW",note:"Personal · Single Phase allowed",appType:"LT",holder:"Personal",name:"Ravi Kumar",
-    f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",rebate:"Not opting for rebate"}},
+    f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V"}},
   commercial:{label:"Commercial LT3 · 10 kW",note:"Business · Three Phase locked",appType:"LT",holder:"Business",name:"Anita Rao",
     f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",area:"300"}},
   msb:{label:"MC/MSB · 4 connections",note:"Permanent · connection rows",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
@@ -1376,7 +1371,7 @@ const DEMOS={
 /* JVS demo scenarios: tariffs and loads allowed in JVS (below 18 kW) */
 const DEMOS_JVS={
   domestic:{label:"Domestic LT1 · 3 kW",note:"Single · Personal · Single Phase allowed",appType:"LT",holder:"Personal",name:"Ravi Kumar",
-    f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",rebate:"Not opting for rebate",aeh:"AEH"}},
+    f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",aeh:"AEH"}},
   commercial:{label:"Commercial LT3 · 10 kW",note:"Single · Business · Three Phase locked",appType:"LT",holder:"Business",name:"Anita Rao",
     f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",area:"300",aeh:"Non AEH"}},
   evc:{label:"EVC Station LT6C · 15 kW",note:"Single · Business · Three Phase locked",appType:"LT",holder:"Business",name:"Kiran Shetty",
@@ -1618,7 +1613,6 @@ main.addEventListener("change",e=>{const t=e.target,sec=t.closest("section"),i=s
   if(k==="phase")S.f.volt=voltFor(t.value);
   if(k==="loadKw"&&wantsThree(t.value)){S.f.phase="Three Phase";S.f.volt=voltFor(S.f.phase);}
   if(k==="psr"&&!isA()&&!PAN_CATS.includes(S.f.psr))delete S.f.pan;
-  if(k==="psr"&&!REBATE_TARIFFS.includes(S.f.psr))delete S.f.rebate;
   if(S.f.nature&&!natureOptions().includes(S.f.nature))delete S.f.nature;
   save();renderSec(i);});
 /* Live ticks: re-check section completion after every edit */
