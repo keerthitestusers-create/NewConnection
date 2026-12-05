@@ -122,6 +122,7 @@ input[readonly]{background:var(--bg);color:var(--ink2)}
 .mapc{height:min(460px,60vh);margin:0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#eef2f8;position:relative}
 .mp-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2);font-size:13px;padding:20px;text-align:center}
 .mp-up{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 14px 10px}.mp-pmsg{font-size:12.5px;color:var(--ink2)}
+.lsrch{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.lsrch input{flex:1;min-width:200px}.lres{display:grid;gap:6px;margin-top:8px}.lres .btn{text-align:left;white-space:normal;height:auto}.mp-sw{margin:0 14px 8px}.mp-sw .lres{margin:8px 0 0}
 .mp-read{margin:8px 14px 0;font-size:13px;color:var(--ink2)}.mp-bad{color:#b42318;font-weight:600;margin-left:6px}
 .mp-pin{background:none;border:0}.mp-pin span{display:block;font-size:34px;line-height:36px;text-align:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));cursor:grab}
 .mapbox .vh{display:flex;justify-content:space-between;align-items:center}
@@ -527,14 +528,14 @@ const DOCS=[
   info:"As per the CEA (Measures relating to Safety and Electric Supply) Regulations, 2023 (GoK notification), the owner can self-certify LT installations up to 150 kW (below 650 V) before the supply starts, or before it restarts after a shutdown of more than 6 months. Upload the completion-cum-test report with the wiring diagram."}];
 const MAX_BYTES=4*1024*1024;
 const TIERS=[
- {id:"LT",code:"LT",name:"Low Tension",best:"Homes, shops, offices and small workshops",load:"Up to 50 kW / 67 HP",volt:"230 V single phase or 440 V three phase",terms:"Temporary or Permanent"},
- {id:"HT",code:"HT/EHT",name:"High / Extra High Tension",best:"Large industries, hospitals, campuses and commercial complexes",load:"Above 67 HP",volt:"11 kV and above",terms:"Temporary or Permanent"},
+ {id:"LT",code:"LT",name:"Low Tension",best:"Homes, shops, offices and small workshops",load:"Up to 150 kW (Note: for temporary connection upto 50kw/67hP)",volt:"230 V single phase or 440 V three phase",terms:"Temporary or Permanent"},
+ {id:"HT",code:"HT/EHT",name:"High / Extra High Tension",best:"Large industries, hospitals, campuses and commercial complexes",load:"Minimum 25kVA & above",volt:"11 kV and above",terms:"Temporary or Permanent"},
  {id:"MCMSB",code:"MC/MSB",name:"Multi-Connections / Multi-Storey Building",best:"MC: multiple connections. MSB: multi-storey buildings needing several connections",load:"Entered per connection",volt:"As per each connection",terms:"Permanent only"}];
 /* JVS (Janasnehi Vidyuth Sevegalu) form: Single or Multiple Connection instead of LT, HT/EHT and MC/MSB.
    Internally Single works as LT and Multiple Connection as MC/MSB (connection rows). */
 const TIERS_JVS=[
- {id:"LT",code:"Single",name:"Single connection",best:"One connection: LT1 Domestic or LT3 Commercial",load:"Below 18 kW",volt:"230 V single phase or 440 V three phase",terms:"Permanent with a Temporary Account Id; Temporary if skipped"},
- {id:"MCMSB",code:"Multiple Connection",name:"More than one connection",best:"Several connections in one building: LT1 Domestic or LT3 Commercial",load:"Entered per connection; total below 18 kW",volt:"As per each connection",terms:"Permanent with a Temporary Account Id; Temporary if skipped"}];
+ {id:"LT",code:"Single",name:"Single connection",best:"One connection: LT1 Domestic or LT3 Commercial",load:"Below 18 kW",volt:"230 V single phase or 440 V three phase",terms:"Permanent"},
+ {id:"MCMSB",code:"Multiple Connection",name:"More than one connection",best:"Several connections in one building: LT1 Domestic or LT3 Commercial",load:"Entered per connection; total below 18 kW",volt:"As per each connection",terms:"Permanent"}];
 const tiers=()=>isA()?TIERS_JVS:TIERS;
 /* JVS: the number of meter connections chooses the type: 1 = Single, 2 or more = Multiple Connection */
 const METER_MAX=20;
@@ -600,7 +601,7 @@ function optUrl(o){const q=new URLSearchParams(location.search);q.delete("opt");
 const fixPrimaryCount=()=>{const c=S.conns&&S.conns[S.primary];if(c)c.count="1";};
 function save(){fixPrimaryCount();try{const c=JSON.parse(JSON.stringify(S));NOSAVE.forEach(k=>delete c.f[k]);localStorage.setItem(DRAFT_KEY,JSON.stringify(c));
   $("#draftState").textContent="Draft saved "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY));if(d&&!d.submitted){S=Object.assign(fresh(),d);if(!S.holder)S.holder="Personal";if(S.appType==="MCMSB"&&!isA())S.term="Permanent";if(isA()&&S.appType&&!S.f.meters)S.f.meters=S.appType==="LT"?"1":String(Math.max(2,connTotal()));if(!S.f.c_country)S.f.c_country="India";if(!S.f.c_state&&S.f.c_country==="India")S.f.c_state="Karnataka";if(!S.f.phone&&d.phones&&d.phones[0])S.f.phone=d.phones[0].num;$("#draftState").textContent="Draft restored";}}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY));if(d&&!d.submitted){S=Object.assign(fresh(),d);if(!S.holder)S.holder="Personal";if(S.appType==="MCMSB"&&!isA())S.term="Permanent";if(isA()&&S.term==="Temporary")S.term="Permanent";if(isA()&&S.appType&&!S.f.meters)S.f.meters=S.appType==="LT"?"1":String(Math.max(2,connTotal()));if(!S.f.c_country)S.f.c_country="India";if(!S.f.c_state&&S.f.c_country==="India")S.f.c_state="Karnataka";if(!S.f.phone&&d.phones&&d.phones[0])S.f.phone=d.phones[0].num;$("#draftState").textContent="Draft restored";}}catch(e){}}
 
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -702,11 +703,19 @@ const TEMP_EDITABLE=/^(phone|phType|c_.*)$/;
 /* Both forms. Area of Site is part of Building Details only in JVS (in the Other form it is in Miscellaneous Details 2). */
 const tempGroups=()=>({email:["email"],conns:["conns"],billing:["billing"],nature:["nature"],bldg:["stilt","floors","area","areaU",...(isA()?["siteArea","siteAreaU"]:[])]});
 const tempGroup=k=>{const G=tempGroups();return Object.keys(G).find(g=>G[g].includes(k));};
-const tempLocked=k=>!!(S.tempDetails&&S.tempKeys&&S.tempKeys.includes(k)&&!TEMP_EDITABLE.test(k.replace(/U$/,""))&&!(tempGroup(k)&&(S.tempEdit||[]).includes(tempGroup(k))));
+/* Everything fetched from a Temporary Account can be edited. Changing the Applicant Name clears all fetched details (see nameEdited). */
+const tempLocked=k=>false;
 const tempEditBtn=k=>{const g=tempGroup(k);if(g==="bldg"&&k!==tempGroups().bldg[0])return ""; /* one Edit for all Building Details */
   return g?` <button type="button" class="btn sm tedit" data-act="tempEdit" data-g="${g}" aria-label="Edit this detail">✎ Edit</button>`:"";};
 const lockWith=k=>lockBadge+tempEditBtn(k);
 /* Remove everything that was filled from a Temporary Account */
+/* Applicant Name edited after Get Details: the fetched details no longer belong to this applicant, so all of them are cleared */
+function nameEdited(t){
+  const v=t.value,pos=t.selectionStart;
+  clearTempData();S.f.applicantName=v;S.f.tempId="";S.tempSkipped=true;S.nameFree=true;
+  save();renderAll();
+  const n=document.getElementById("f_applicantName");if(n){n.focus({preventScroll:true});try{n.setSelectionRange(pos,pos);}catch(e){}}
+}
 function clearTempData(){
   if(S.tempDetails&&S.tempKeys){S.tempKeys.forEach(k=>{if(k!=="conns"&&k!=="applicantName")delete S.f[k];});
     if(S.tempKeys.includes("conns"))S.conns=[{type:"",load:"",phase:"",volt:"",count:""}];
@@ -867,12 +876,14 @@ const contactDefs=dis=>{
 };
 const corrDefs=()=>[F("c_same","Copy Address Same As Above","check"),...contactDefs(()=>!!S.f.c_same)];
 
+const TEMP_LT7="Temporary - LT7", TEMP_HT5="Temporary - HT5 For Greater than 67 HP";
 function psrOptions(){
   if(isMSB())return [];
   if(isA())return JVS_PSR;
-  if(S.appType==="HT")return S.term==="Temporary"?["Temporary - HT5 For Greater than 67 HP"]:HT_LIST;
-  if(S.term==="Temporary"&&S.holder==="Personal")return ["Temporary - LT7"];
-  return LT_LIST;
+  /* Temporary: LT gives only LT7, HT gives only HT5 (above 67 HP). Permanent never lists LT7 or HT5 */
+  if(S.term==="Temporary")return [S.appType==="HT"?TEMP_HT5:TEMP_LT7];
+  const noTemp=a=>a.filter(x=>!/\bLT\s?-?7\b|\bHT\s?-?5\b/i.test(x));
+  return noTemp(S.appType==="HT"?HT_LIST:LT_LIST);
 }
 const isBBMP=()=>(S.f.premise||"").startsWith("BBMP");
 const secOptions=()=>SECTIONS[S.f.subdiv]||(S.f.subdiv?SAMPLE.map(s=>s.replace("option","section office")):[]);
@@ -905,8 +916,8 @@ const miscDefs=()=>[
  F("pan","PAN Number","text",{req:1,max:10,ph:"ABCDE1234F",check:v=>/\s/.test(v)?PAN_SPACE:ID_RULES.PAN[0].test(v.toUpperCase())?idMatch("PAN","PAN Number",v):ID_RULES.PAN[1],show:()=>!isA()&&PAN_CATS.includes(S.f.psr)}),
  ...premiseDefs(),
  F("locality","Name of the Locality","text",{max:80,check:vText(80),show:()=>!isA()}),
- F("scheme","Government Scheme","select",{options:SAMPLE,tbd:1,show:()=>!isA()}),
- F("funding","Funding Agency","select",{options:SAMPLE,tbd:1,show:()=>!isA()}),
+ F("scheme","Government Scheme","select",{options:SAMPLE,tbd:1,show:()=>!isA()&&!isMSB()}),
+ F("funding","Funding Agency","select",{options:SAMPLE,tbd:1,show:()=>!isA()&&!isMSB()}),
  F("nature","Nature of Business/Activity","select",{req:1,options:()=>natureOptions()}),
  isA()?F("loadKw","Required Load","select",{req:1,options:JVS_LOADS,olabel:loadLabel,unit:"kW",check:vLoad,hint:()=>S.f.loadKw?hp(S.f.loadKw):""}):
  F("loadKw","Required Load","number",{req:1,im:"decimal",unit:"kW",conv:"hp",ph:"0",check:vLoad,hint:()=>"Enter in kW; the HP value is shown alongside (1 HP = 0.746 kW)."+(S.appType==="LT"?" LT: up to 50 kW.":S.appType==="HT"?" HT/EHT: above 50 kW.":"")}),
@@ -973,7 +984,7 @@ const xPhoneDefs=()=>multiPhones()?Array.from({length:S.xpn||0},(_,j)=>F("xphone
 /* One phone number; ticking Joint adds one more box for the joint holder's number */
 const personDefs=()=>{const B=S.holder==="Business";return[
  ...(B?[F("company","Company Name","text",{req:1,max:100,check:vCompany(100)}),F("signatory","Authorised Signatory","text",{req:1,max:60,check:vName(2,60)})]
-      :[F("applicantName","Applicant Name","text",{req:1,ro:1,hint:"Filled from eKYC"})]),
+      :[F("applicantName","Applicant Name","text",{req:1,max:60,ro:()=>!(S.tempDetails||S.nameFree),check:v=>(S.tempDetails||S.nameFree)?vName(2,60)(v):null,hint:()=>S.tempDetails?"✓ From Temporary Account "+S.tempDetails["Account Id"]+". Changing the name clears all the details fetched from it.":S.nameFree?"":"Filled from eKYC"})]),
  F("gender","Gender","select",{options:["Male","Female","Others"]}),
  F("email","Email ID","email",{req:1,max:100,ph:"name@example.com",check:vEmail}),
  F("phType","Phone Type","select",{options:["Mobile","LandLine"]}),
@@ -1012,7 +1023,7 @@ function rEkyc(){
     mode=`<div class="panel" data-field="bio"><h3>${esc(m)}</h3><p class="note" style="margin:0 0 10px">Connect a registered biometric device, then capture.</p>${got?`<span class="st ok">✓ Captured</span>`:`<button class="btn" data-act="capture">Capture</button>`}<div class="err"></div></div>`;
   }
   return `<div class="svc"><h3>e-KYC Service</h3>
-   <div class="grid">${fld(F("dept","Department","ro",{value:"Energy Department"}))}${fld(F("purpose","Purpose","ro",{value:"Usage of digital platforms to ensure good governance"}))}
+   <div class="grid">${fld(F("dept","Department","ro",{value:"ಬೆಂಗಳೂರು ವಿದ್ಯುತ್ ಸರಬರಾಜು ಕಂಪನಿ ನಿಯಮಿತ / Bangalore Electricity Supply Company Limited"}))}${fld(F("purpose","Purpose","ro",{value:"Usage of digital platforms to ensure good governance"}))}
    <div class="field wide" data-field="aadhaar"><label for="f_aadhaar">Aadhaar Number<span class="req">*</span></label>
     <div class="inline"><input type="password" id="f_aadhaar" data-k="aadhaar" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="12-digit Aadhaar number" value="${esc(S.f.aadhaar||"")}"><button class="btn" data-act="toggleAadhaar" aria-controls="f_aadhaar">Show</button></div><div class="err"></div></div>
    <div class="field wide" data-field="consent"><div class="consent"><label class="check"><input type="checkbox" data-k="consent" ${S.f.consent?"checked":""}><span><b>I consent</b> to share my Aadhaar details for e-KYC or Yes/No authentication with UIDAI.<span class="req">*</span></span></label>
@@ -1049,19 +1060,19 @@ function rTerm(){
   const tempPanel=(note)=>`<div class="panel" data-field="tempId"><h3>Provide Temporary Account Id</h3><p class="note" style="margin:-4px 0 10px">${note}</p>
       <div class="inline wrap"><input type="text" id="f_tempId" data-k="tempId" maxlength="20" aria-label="Temporary Account Id" placeholder="Temporary Account Id" value="${esc(S.f.tempId||"")}"><button class="btn" data-act="getDetails">Get Details</button><button class="btn ghost" data-act="skipTemp">Skip</button></div><div class="err"></div>
       ${S.tempDetails?`<div class="okbox" style="background:#fff;border-color:var(--line)"><div><dl class="kv">${Object.entries(S.tempDetails).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
-        <div class="hint" style="margin-top:6px">✓ All details of the temporary connection have been filled in. Only the <b>Phone Number</b> and <b>Contact Address</b> can be changed. <span class="tbd">sample data</span></div></div></div>`:""}
+        <div class="hint" style="margin-top:6px">✓ All details of the temporary connection have been filled in. Every detail can be edited; changing the <b>Applicant Name</b> clears all the fetched details. <span class="tbd">sample data</span></div></div></div>`:""}
 </div>`;
-  /* JVS: only the Temporary Account Id. Get Details => Permanent; Skip => Temporary */
-  if(isA()){const t=S.tempDetails?"Permanent":S.tempSkipped?"Temporary":"";
-    return (t?`<div class="field" data-field="term"><span class="flabel">Connection Type</span><div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>${t}</b><span>${t==="Permanent"?"Details fetched from the Temporary Account.":"No Temporary Account Id: applying for a Temporary connection."}</span></button></div></div>`:"")
-      +tempPanel("If you have a temporary connection, enter its Temporary Account Id and select Get Details: its details are filled in and the application is for a Permanent connection. Otherwise select Skip to apply for a Temporary connection.");}
+  /* JVS: only the Temporary Account Id. Get Details or Skip => Permanent */
+  if(isA()){const t=S.tempDetails||S.tempSkipped?"Permanent":"";
+    return (t?`<div class="field" data-field="term"><span class="flabel">Connection Type</span><div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>${t}</b><span>${t==="Permanent"?"Details fetched from the Temporary Account.":"No Temporary Account Id: applying for a Permanent connection."}</span></button></div></div>`:"")
+      +tempPanel("If you have a temporary connection, enter its Temporary Account Id and select Get Details: its details are filled in. Otherwise select Skip. Either way the application is for a Permanent connection.");}
   /* MC/MSB: Permanent only, already selected; no Temporary option */
   if(msb)return `<div class="field" data-field="term"><span class="flabel">Connection Type</span>
     <div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>Permanent</b><span>MC/MSB applications are always Permanent.</span></button></div></div>`
     +tempPanel("If there is a temporary connection, enter its ID and select Get Details to bring its details across. Otherwise, select Skip.");
   let h=kind+`<div class="field" data-field="term"><span class="flabel">Select Connection Permanent or Temporary<span class="req">*</span></span>
   <div class="choice">
-   <button type="button" class="copt ${S.term==="Temporary"?"sel":""}" data-act="pickTerm" data-v="Temporary" aria-pressed="${S.term==="Temporary"}"><b>Temporary</b><span>For a limited period, such as construction or events.</span></button>
+   <button type="button" class="copt ${S.term==="Temporary"?"sel":""}" data-act="pickTerm" data-v="Temporary" aria-pressed="${S.term==="Temporary"}"><b>Temporary</b><span>${S.appType==="HT"?"For a limited period. Only HT5 (above 67 HP) is available.":"For a limited period, such as construction or events. Only LT7 is available."}</span></button>
    <button type="button" class="copt ${S.term==="Permanent"?"sel":""}" data-act="pickTerm" data-v="Permanent" aria-pressed="${S.term==="Permanent"}"><b>Permanent</b><span>Long-term supply for the premises.</span></button>
   </div><div class="err"></div></div>`;
   if(S.term==="Permanent")h+=tempPanel("If you already have a temporary connection, enter its ID to bring its details across. Otherwise, skip.");
@@ -1100,7 +1111,7 @@ function rApp(){
 function vApp(){if(isA()&&!S.f.meters)return [["meters","Choose the number of meter connections required."]];
   if(!S.appType)return [["appType","Choose an application type."]];return vTerm();}
 function rHolder(){
-  const lk=!!S.tempDetails;
+  const lk=false; /* fetched details stay editable */
   /* Business / Personal as choice cards, like Temporary / Permanent */
   const opts=[["Business","For a company, firm, trust or other organisation."],["Personal","For an individual applicant."]];
   const cards=`<div class="field" data-field="holder"><span class="flabel">Select Business or Personal<span class="req">*</span></span>
@@ -1111,9 +1122,10 @@ function rPersonal(){return grid(personDefs());}
 function rLocation(part){
   const gp=files.geoPhoto, st=S.f.geoPhotoState;
   const geo=`<div class="panel geo" data-field="geoPhoto" style="margin-top:0"><h3>Upload the Geo-Tagged Building/Site photo</h3>
-    <p class="note" style="margin:0 0 10px">Take or choose a photo of the building with location turned on. Latitude and Longitude are read from the photo, and the Sub Division and Section Office are found from them. You can also choose the location on a map by dragging the pin.</p>
+    <p class="note" style="margin:0 0 10px">Take or choose a photo of the building with location turned on. Latitude and Longitude are read from the photo, and the Sub Division and Section Office are found from them. You can also search for a place, or choose the location on a map by dragging the pin.</p>
     <div class="inline wrap"><span class="btn filebtn">📷 ${gp?"Change photo":"Take / choose photo"}<input type="file" data-geo="1" accept="image/*,.jpg,.jpeg,.jpe,.jfif" aria-label="Geo-Tagged Building/Site photo"></span>
       ${tempLocked("lat")?"":`<button class="btn" data-act="geo">⌖ Use my current location</button><button class="btn" data-act="mapPick">📍 Choose on map</button>`}</div>${tempLocked("lat")?`<div class="hint" style="margin-top:6px">🔒 Latitude and Longitude come from the Temporary Account. The photo is still needed for Document Upload.</div>`:""}
+    <div class="lsrch"><input type="text" id="locQ" maxlength="100" placeholder="Search a place, area, landmark or pincode" aria-label="Search location" value="${esc(UI.locQ||"")}"><button type="button" class="btn" data-act="locSearch">🔍 Search</button></div><div class="lres" id="locRes" aria-live="polite">${UI.locHTML||""}</div>
     ${docErr.geoPhoto?`<div class="st bad" style="margin-top:8px">✕ ${esc(docErr.geoPhoto)}</div>`:""}
     ${gp?`<div class="st ${st==="ok"?"ok":st==="nogps"?"bad":""}" style="margin-top:8px">${st==="ok"?"✓ Location read from":st==="nogps"?"⚠ No location found in":"Selected:"} ${esc(gp.name)}${st==="nogps"?". Turn on location for the camera and retake it, or type the Latitude and Longitude below.":""} <button class="btn sm view" data-act="viewDoc" data-k="geoPhoto">👁 View</button></div><div style="margin-top:8px">${thumbBtn("geoPhoto")}</div>`:""}
     <div class="hint" style="margin-top:6px">This photo is also used as the Geo-Tagged Building/Site photo in Document Upload.</div><div class="err"></div></div>`;
@@ -1265,17 +1277,17 @@ function vPersonal(){const e=checkDefs(personDefs());
   return e;}
 /* One section: personal details, power supply address, contact address */
 /* Personal Details */
-function rPersonalStep(){return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Phone Number and Contact Address can be changed. Email, Connections, Type of Billing, Nature of Business/Activity and Building Details can be changed with <b>Edit</b>. To edit everything, go back to Application Details and select Skip.</div>`:""}${rPersonal()}`;}
+function rPersonalStep(){return `${S.nameFree&&!S.tempDetails?`<div class="banner warn" style="margin:0 0 14px">The Applicant Name was changed, so the details fetched from the Temporary Account have been cleared. Enter the details yourself.</div>`:""}${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. All of these details can be edited. If you change the <b>Applicant Name</b>, all the fetched details are cleared.</div>`:""}${rPersonal()}`;}
 /* Power Supply Required at (Address): geo-tagged photo first, then address (and MC/MSB connections). Building details are in Miscellaneous Details 1. */
 function vSupply(){return [...checkDefs(supplyDefs()),...vLocation()];}
 function rSupply(){
-  return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">🔒 Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. Phone Number and Contact Address can be changed. Email, Connections, Type of Billing, Nature of Business/Activity and Building Details can be changed with <b>Edit</b>. To edit everything, go back to Application Details and select Skip.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📷</span>Geo-Tagged Building/Site Photo</h3><div class="locwrap">${rLocation("top")}</div>
+  return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. All of these details can be edited. If you change the <b>Applicant Name</b>, all the fetched details are cleared.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📷</span>Geo-Tagged Building/Site Photo</h3><div class="locwrap">${rLocation("top")}</div>
    <h3 class="subh"><span>⚡</span>Power Supply Required at (Address)</h3>${grid(supplyDefs())}
    ${isMSB()?`<h3 class="subh"><span>🔌</span>Connections</h3>${rLocation("conns")}`:""}`;
 }
 /* Contact Address is its own step, right after the applicant and address step */
 function rContact(){
-  return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">You can change the Contact Address even though the other details came from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>.</div>`:""}${grid(corrDefs())}`;
+  return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">All details can be edited, including the Contact Address. They came from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>.</div>`:""}${grid(corrDefs())}`;
 }
 function vLocation(){const e=checkDefs(locDefs());
   if(isA()&&isMSB()&&+msbLoad()>=JVS_MAX_KW)e.push(["conns",`The total load is ${msbLoad()} kW. Janasnehi Vidyuth Sevegalu is only for a total load below 18 kW.`]);
@@ -1367,6 +1379,9 @@ function clearErr(el){const f=el.closest(".field.bad");if(f){f.classList.remove(
 
 /* ---------- Actions ---------- */
 function invalidatePath(){}
+/* Temporary lists only LT7 and Permanent never lists it: drop a tariff that is no longer offered */
+function fixPsr(){if(S.f.psr&&!isMSB()&&!psrOptions().includes(S.f.psr)){delete S.f.psr;delete S.f.nature;}
+  if(S.f.nature&&!natureOptions().includes(S.f.nature))delete S.f.nature;}
 function after(i,all){save();all?renderAll():(renderSec(i),refreshHeads());}
 /* ---------- Demo data ----------
    Shown by default on this demo site; add ?demo=0 to the address to hide it.
@@ -1417,7 +1432,7 @@ async function fillDemo(key){
   try{
   const made=await Promise.all(DOCS.map(doc=>demoCache[doc.k]||(demoCache[doc.k]=demoFile(doc.name))));
   S=fresh();S.ekyc={name:d.name,at:new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),mobile:"9876543210"};
-  S.appType=d.appType;S.holder=d.holder;S.term=isA()?"Temporary":"Permanent";S.tempSkipped=true; /* demos skip the Temporary Account Id */
+  S.appType=d.appType;S.holder=d.holder;S.term="Permanent";S.tempSkipped=true; /* demos skip the Temporary Account Id */
   Object.assign(S.f,DEMO_BASE,{applicantName:d.name},d.f);
   if(d.conns){S.conns=d.conns.map(c=>({...c}));S.primary=0;}
   if(d.xpn)S.xpn=d.xpn;
@@ -1479,17 +1494,18 @@ const A={
       if(S.tempDetails){clearTempData();S.term="";S.tempSkipped=false;}else if(wasMC){S.term="";S.tempSkipped=false;}
       /* MC/MSB: Permanent by default, no Temporary option */
       if(v==="MCMSB"&&!isA())S.term="Permanent";
-      if(isA()&&!S.tempDetails){S.term="";S.tempSkipped=false;}}
+      if(isA()&&!S.tempDetails){S.term="";S.tempSkipped=false;}
+      fixPsr();}
     UI.info=v; /* eligibility details follow the selected type */
     after(1,true);},
-  pickTerm(el){if(S.term!==el.dataset.v){S.term=el.dataset.v;if(S.term==="Temporary"){clearTempData();S.tempSkipped=false;}}after(SEC_APP,true);},
+  pickTerm(el){if(S.term!==el.dataset.v){S.term=el.dataset.v;if(S.term==="Temporary"){clearTempData();S.tempSkipped=false;}fixPsr();}after(SEC_APP,true);},
   tempEdit(el){S.tempEdit=[...new Set([...(S.tempEdit||[]),el.dataset.g])];save();renderSec(S.step);
     const f=tempGroups()[el.dataset.g][0];(document.getElementById("f_"+f)||document.querySelector('[data-field="'+f+'"] input,[data-field="'+f+'"] select'))?.focus();},
   getDetails(){const id=(S.f.tempId||"").trim();if(!id)return showErrors(SEC_APP,[["tempId","Enter a Temporary Account Id, or select Skip."]]);{const m=vCode("Temporary Account Id",6,20)(id);if(m)return showErrors(SEC_APP,[["tempId",m]]);}
     /* SAMPLE lookup: replace with the call to the temporary-account service */
     const rec=tempRecord(id), name=rec.f.applicantName, phone=rec.f.phone;
-    S.tempDetails={"Account Id":id,"Name":name,"Phone Number":phone,Connection:isMSB()?"Temporary - MC/MSB":S.appType==="HT"?"Temporary - HT5":"Temporary - LT7",Status:"Active"};
-    S.tempSkipped=false;S.holder=rec.holder;Object.assign(S.f,rec.f);S.tempKeys=Object.keys(rec.f);S.tempEdit=[];
+    S.tempDetails={"Account Id":id,"Name":name,"Phone Number":phone,Connection:S.appType==="HT"?"Temporary - HT5":TEMP_LT7,Status:"Active"};
+    S.tempSkipped=false;S.nameFree=false;S.holder=rec.holder;Object.assign(S.f,rec.f);S.tempKeys=Object.keys(rec.f);S.tempEdit=[];
     if(rec.conns){S.conns=rec.conns.map(c=>({...c}));S.primary=0;S.tempKeys.push("conns");}
     /* JVS: the connection becomes Permanent, so the fetched Nature of Business/Activity must be one for the permanent tariff */
     if(isA()&&!natureOptions().includes(S.f.nature))S.f.nature=natureOptions()[0]||"";
@@ -1498,14 +1514,14 @@ const A={
     after(SEC_APP);},
   /* Skip: no Temporary Account Id. MC/MSB stays Permanent.
      The applicant first confirms the connection type the application will go ahead as. */
-  skipTemp(b){const term=isA()?"Temporary":isMSB()?"Permanent":(S.term||"Permanent");
+  skipTemp(b){const term=isA()||isMSB()?"Permanent":(S.term||"Permanent");
     confirmBox({title:"Confirm connection type",
       body:`<p>Without a Temporary Account Id, this application will be submitted as a</p>
         <div class="ctype ${term==="Temporary"?"tmp":"perm"}">${term==="Temporary"?"⏳":"🏠"} <b>${term} connection</b></div>
         <p class="note">${typeLabel()} · ${term}. You'll enter all the details yourself.</p>`,
       ok:`Confirm ${term} &amp; Next →`,opener:b,onOk:()=>A.doSkip()});},
-  doSkip(){clearTempData();
-    S.tempSkipped=true;S.tempDetails=null;S.term=isA()?"Temporary":isMSB()?"Permanent":S.term;
+  doSkip(){clearTempData();S.nameFree=false;if(S.ekyc)S.f.applicantName=S.ekyc.name;
+    S.tempSkipped=true;S.tempDetails=null;S.term=isA()||isMSB()?"Permanent":S.term;
     /* Skip moves straight on to Personal Details when Application Details is complete */
     const e=validate(SEC_APP);if(e.length){after(SEC_APP);return showErrors(SEC_APP,e);}goTo(SEC_APPL);},
   pickHolder(el){if(S.holder!==el.dataset.v){S.holder=el.dataset.v;invalidatePath();}after(el.closest("section").dataset.i|0,true);},
@@ -1514,6 +1530,12 @@ const A={
   addConn(){S.conns.push({type:"",load:"",phase:"",volt:"",count:""});after(SEC_LOC);renderSec(SEC_MISC);},
   delConn(el){const i=+el.dataset.i;S.conns.splice(i,1);if(S.primary>=S.conns.length)S.primary=0;else if(S.primary>i)S.primary--;after(SEC_LOC);renderSec(SEC_MISC);},
   mapPick(b){openMapPicker(b);},
+  locSearch(){const q=$("#locQ"),box=$("#locRes");if(!q||!box)return;UI.locQ=q.value;
+    runPlaceSearch(q.value,box,"locpick").then(items=>{UI.locItems=items;UI.locHTML=box.innerHTML;});},
+  locPick(b){const it=(UI.locItems||[])[+b.dataset.i];if(!it||!inBescom(it.lat,it.lng))return;
+    S.f.lat=Math.abs(it.lat).toFixed(6)+(it.lat<0?" S":" N");S.f.lng=Math.abs(it.lng).toFixed(6)+(it.lng<0?" W":" E");
+    S.f.geoPhotoState=(files.geoPhoto&&S.f.geoPhotoState==="nogps")?"nogps":"";
+    UI.locHTML="";UI.locItems=[];geofence();after(SEC_LOC);renderSec(SEC_MISC);},
   geo(b){if(!navigator.geolocation)return alert("Location is not available in this browser.");b.textContent="Locating…";
     navigator.geolocation.getCurrentPosition(p=>{S.f.lat=p.coords.latitude.toFixed(6);S.f.lng=p.coords.longitude.toFixed(6);geofence();after(SEC_LOC);renderSec(SEC_MISC);},
       ()=>{b.textContent="⌖ Use my current location";alert("Couldn't get your location. Enter it by hand.");},{timeout:10000});},
@@ -1561,13 +1583,35 @@ function loadLeaflet(){
   leafletP=Promise.all([one(l),one(sc)]).catch(e=>{leafletP=null;throw e;}); /* wait for the CSS too, so the map lays out */
   return leafletP;
 }
+/* ---------- Location search (OpenStreetMap Nominatim): place, area, landmark or pincode -> Latitude / Longitude ---------- */
+const KA_BOX="74.0,18.5,78.6,11.5"; /* Karnataka: left,top,right,bottom */
+async function searchPlaces(q){
+  const r=await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=in&bounded=1&viewbox="+KA_BOX+"&q="+encodeURIComponent(q),{headers:{Accept:"application/json"}});
+  if(!r.ok)throw new Error("search failed");
+  return (await r.json()).map(x=>({name:x.display_name,lat:+x.lat,lng:+x.lon})).filter(x=>!isNaN(x.lat)&&!isNaN(x.lng));
+}
+const placeName=n=>n.length>110?n.slice(0,107)+"…":n;
+function placeResults(items,cls){
+  if(!items.length)return `<div class="hint">No place found in Karnataka. Try a nearby landmark, area name or pincode.</div>`;
+  return items.map((it,i)=>{const ok=inBescom(it.lat,it.lng);
+    return `<button type="button" class="btn sm ${cls}" data-i="${i}" ${ok?"":"disabled"}>📍 ${esc(placeName(it.name))}${ok?"":' <span class="mp-bad">Outside BESCOM\'s service area</span>'}</button>`;}).join("");
+}
+/* Runs a search and writes the progress / results into box; returns the places found */
+async function runPlaceSearch(q,box,cls){
+  q=(q||"").trim();
+  if(q.length<3){box.innerHTML=`<div class="hint">Type at least 3 letters of a place, area, landmark or pincode.</div>`;return [];}
+  box.innerHTML=`<div class="hint">Searching…</div>`;
+  try{const items=await searchPlaces(q);box.innerHTML=placeResults(items,cls);return items;}
+  catch(e){box.innerHTML=`<div class="hint"><span class="mp-bad" style="margin-left:0">The search could not be completed.</span> Check the internet connection, or type the Latitude and Longitude yourself.</div>`;return [];}
+}
 const BLR=[12.9716,77.5946];
 function openMapPicker(opener){
   const la0=parseCoord(S.f.lat,"lat"),lo0=parseCoord(S.f.lng,"lng"),has=!isNaN(la0)&&!isNaN(lo0)&&inBescom(la0,lo0);
   let pos=has?[la0,lo0]:BLR.slice();
   const v=document.createElement("div");v.className="viewer";v.setAttribute("role","dialog");v.setAttribute("aria-modal","true");v.setAttribute("aria-labelledby","mp-t");
   v.innerHTML=`<div class="vbox mapbox"><div class="vh"><b id="mp-t">📍 Choose the location on the map</b><button class="btn sm mp-x" aria-label="Close">✕</button></div>
-    <p class="note" style="margin:10px 14px 8px">Drag the pin to the building, or click on the map to move it there. Or upload the geo-tagged photo of the building: the pin moves to where it was taken.</p>
+    <p class="note" style="margin:10px 14px 8px">Search for a place, drag the pin to the building, or click on the map to move it there. Or upload the geo-tagged photo of the building: the pin moves to where it was taken.</p>
+    <div class="mp-sw"><div class="lsrch" style="margin-top:0"><input type="text" class="mp-q" maxlength="100" placeholder="Search a place, area, landmark or pincode" aria-label="Search location"><button type="button" class="btn mp-s">🔍 Search</button></div><div class="lres mp-res" aria-live="polite"></div></div>
     <div class="mp-up"><span class="btn filebtn">📷 Upload geo-tagged photo<input type="file" class="mp-file" accept="image/*,.jpg,.jpeg,.jpe,.jfif" aria-label="Upload the Geo-Tagged Building/Site photo"></span><span class="mp-pmsg" aria-live="polite"></span></div>
     <div class="mapc" id="mp-map"><div class="mp-load">Loading map…</div></div>
     <div class="mp-read" aria-live="polite"></div>
@@ -1580,6 +1624,12 @@ function openMapPicker(opener){
     photo=f;gps=await readGps(f);
     if(gps){moveTo([gps.lat,gps.lng],17);pmsg.innerHTML=`✓ Location read from <b>${esc(f.name)}</b>. Drag the pin if it is not on the building.`;}
     else pmsg.innerHTML=`<span class="mp-bad">⚠ No location found in ${esc(f.name)}.</span> The photo will still be saved. Drag the pin to the building.`;});
+  /* Search: pick a result and the pin moves there */
+  let found=[];const sbox=v.querySelector(".mp-res"),sq=v.querySelector(".mp-q");
+  const doFind=async()=>{found=await runPlaceSearch(sq.value,sbox,"mp-sr");};
+  v.addEventListener("click",e=>{if(e.target.closest(".mp-s"))doFind();
+    else{const b=e.target.closest(".mp-sr");if(b&&!b.disabled){const it=found[+b.dataset.i];if(it){moveTo([it.lat,it.lng],17);pmsg.innerHTML=`✓ Pin moved to <b>${esc(placeName(it.name))}</b>. Drag it if it is not on the building.`;}}}});
+  sq.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();doFind();}});
   const show=()=>{const inB=inBescom(pos[0],pos[1]);
     read.innerHTML=`Latitude <b>${pos[0].toFixed(6)}</b> · Longitude <b>${pos[1].toFixed(6)}</b>${inB?"":` <span class="mp-bad">Outside BESCOM's service area</span>`}`;okB.disabled=!inB;};
   const close=()=>{v.remove();document.removeEventListener("keydown",k);if(opener&&opener.focus)opener.focus();};
@@ -1636,6 +1686,10 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(
 document.addEventListener("keydown",e=>{const t=e.target;if((e.key==="Enter"||e.key===" ")&&t.classList.contains("opt")){e.preventDefault();A.pickType(t);}
 });
 const main=document.getElementById("main");
+/* Location search: remember the text, Enter searches, a result button fills Latitude / Longitude */
+main.addEventListener("input",e=>{if(e.target.id==="locQ")UI.locQ=e.target.value;});
+main.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="locQ"){e.preventDefault();A.locSearch();}});
+main.addEventListener("click",e=>{const b=e.target.closest(".locpick");if(b&&!b.disabled)A.locPick(b);});
 /* Pasting a PAN with spaces: remove them before the 10-character limit cuts it short */
 main.addEventListener("paste",e=>{const t=e.target,k=t.dataset&&t.dataset.k;if(!(k==="pan"||(k==="idNum"&&S.f.idType==="PAN")))return;
   e.preventDefault();const c=(e.clipboardData.getData("text")||"").replace(/\s/g,"").toUpperCase();
@@ -1654,6 +1708,7 @@ main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   /* PAN: no spaces allowed, letters in capitals */
   if(k==="pan"||(k==="idNum"&&S.f.idType==="PAN")){const c=t.value.replace(/\s/g,"").toUpperCase();if(c!==t.value){const p=t.selectionStart-(t.value.slice(0,t.selectionStart).match(/\s/g)||[]).length;t.value=c;t.setSelectionRange(p,p);}}
   S.f[k]=t.value;clearErr(t);
+  if(k==="applicantName"&&S.tempDetails)return nameEdited(t);
   if(k==="loadKw"){const tl=$("#f_totalLoad");if(tl){tl.value=totalLoadText();const h=tl.closest(".field").querySelector(".hint");if(h)h.textContent=totalLoadHint();}}
   /* load above 5 kW: Required Phase fixed to Three Phase (Voltage follows); at or below 5 kW it can be chosen */
   if(k==="loadKw"){const w=wantsThree(t.value),p=$("#f_phase");
