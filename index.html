@@ -930,7 +930,7 @@ const voltFor=ph=>ph==="Three Phase"?"440 V":ph==="Single Phase"?"230 V":"";
 const totalLoad=()=>{const t=+S.f.loadKw||0;return t?String(+t.toFixed(2)):"";};
 const totalLoadKw=()=>isMSB()?msbLoad():totalLoad();
 const totalLoadText=()=>{const t=totalLoadKw();return t?t+" kW":"";};
-const totalLoadHint=()=>{const t=totalLoadKw();return t?hp(t):isMSB()?"Sum of the connection rows in Power Supply Required at":"";};
+const totalLoadHint=()=>{const t=totalLoadKw();return t?hp(t):isMSB()?"Sum of the connection rows in Connection Address":"";};
 const latDefs=()=>[
  /* Taken from the geo-tagged photo (read-only then); typed only if the photo has no location */
  F("lat","Latitude","text",{req:1,ph:"12.9758 N",ro:()=>S.f.geoPhotoState==="ok",check:coordCheck("lat"),hint:()=>(S.f.geoPhotoState==="ok"?"From the geo-tagged photo · ":"")+coordHint("lat")}),
@@ -1163,8 +1163,8 @@ function meterNeeds(){
 function rMeter(){
   const billing=S.f.billing||"Postpaid", sec=S.f.section;
   let body;
-  if(!sec)body=`<p class="note" style="margin:0">Fill in the location in Power Supply Required at to check meter stock at your Section Office.</p>`;
-  else if(!meterNeeds().length)body=`<p class="note" style="margin:0">Select the ${isMSB()?"phase for each connection in Power Supply Required at":"Required Phase"} to check meter stock.</p>`;
+  if(!sec)body=`<p class="note" style="margin:0">Fill in the location in Connection Address to check meter stock at your Section Office.</p>`;
+  else if(!meterNeeds().length)body=`<p class="note" style="margin:0">Select the ${isMSB()?"phase for each connection in Connection Address":"Required Phase"} to check meter stock.</p>`;
   else body=meterNeeds().map(({phase,n})=>{const st=meterStock(sec,phase,billing);
     return `<div class="mrow"><div><b>${esc(phase)} meter</b> <span class="hint">(${esc(billing)})${n>1?` × ${n} needed`:""}</span></div>
       <dl class="kv"><dt>Meter availability</dt><dd>${st.available?`<span class="mbadge ok">✓ Available · ${st.qty} in stock</span>`:`<span class="mbadge no">Not in stock</span>`}</dd>
@@ -1191,7 +1191,7 @@ function estimate(){const kw=+totalLoadKw()||0;if(!kw)return null;const n=isMSB(
     ["Service Line Charges",R.slPerKw*kw,`${inr(R.slPerKw)} per kW × ${kw} kW`]].map(([t,a,b])=>[t,Math.round(a*100)/100,b]);
   return {kw,rows,total:rows.reduce((s,r)=>s+r[1],0)};}
 function rEstimate(after){const e=estimate();
-  if(!e)return `<div class="panel est"><h3>💰 Estimated charges</h3><p class="note" style="margin:0">Enter the Required Load in Miscellaneous Details 1${isMSB()?" (or the connection rows in Power Supply Required at)":""} to see the estimated charges.</p></div>`;
+  if(!e)return `<div class="panel est"><h3>💰 Estimated charges</h3><p class="note" style="margin:0">Enter the Required Load in Miscellaneous Details 1${isMSB()?" (or the connection rows in Connection Address)":""} to see the estimated charges.</p></div>`;
   return `<div class="panel est"><h3>💰 Estimated charges <span class="tbd">sample rates</span></h3>
    <p class="note" style="margin:0 0 8px">For a total load of <b>${e.kw} kW</b>. ${after?"Pay the New Connection fee within 7 working days.":"Review these charges before you submit. After submission, the fee must be paid within 7 working days."}</p>
    <table class="esttab"><thead><tr><th>Type of Charge</th><th>Amount (Charges Amount)</th><th class="num">Amount in Rs.</th></tr></thead><tbody>
