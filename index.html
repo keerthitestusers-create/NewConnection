@@ -560,10 +560,10 @@ const SECTION_GEO={"ABBIGERE OMU":[13.073,77.523],"BEML OMU":[13.035,77.530],"JA
 const GEO_RADIUS_KM=8;
 const divisionOf=sd=>sd?(sd[0]==="C"?"Division C (sample)":"Division E (sample)"):"";
 const soNo=sec=>{if(!sec)return "";const sd=S.f.subdiv||"";const list=secOptions();return "SO-"+sd.split(" ")[0]+"-"+String(Math.max(1,list.indexOf(sec)+1)).padStart(2,"0");};
-const STEP_NAMES=["eKYC","Application Details","Personal Details","Connection Address","Contact Address","Miscellaneous Details 1","LEC Details","Miscellaneous Details 2","Document Upload","Review & Submit"];
+const STEP_NAMES=["eKYC","Application Details","Personal Details","Connection Address","Contact Address","Miscellaneous Details 1","LEC Details (Optional)","Miscellaneous Details 2","Document Upload","Review & Submit"];
 /* Section positions used by code (the geo-tagged photo lives inside the address step; building details are in Miscellaneous Details 1) */
 /* Shorter names for the arrow step bar (full names are used in each step heading) */
-const STEP_SHORT=["eKYC","Application","Personal Details","Supply Address","Contact Address","Misc. Details 1","LEC Details","Misc. Details 2","Documents","Review"];
+const STEP_SHORT=["eKYC","Application","Personal Details","Connection Address","Contact Address","Misc. Details 1","LEC Details","Misc. Details 2","Documents","Review"];
 /* Steps not used by a form: JVS has no LEC Details (6) and no Miscellaneous Details 2 (7) */
 const hiddenStep=i=>isA()&&(i===6||i===7);
 const visSteps=()=>STEP_NAMES.map((_,i)=>i).filter(i=>!hiddenStep(i));
@@ -949,14 +949,14 @@ const msbTotalDefs=()=>[
  F("msbLoad","Total Load","ro",{value:()=>msbLoad()?msbLoad()+" kW":"",ph:"Sum of the connection rows",hint:()=>msbLoad()?hp(msbLoad()):"Load × no. of connections, for all rows"}),
  F("msbCount","Total number of connections","ro",{value:()=>String(msbCount()),hint:"Including connections with same details"})];
 const locDefs=()=>[...latDefs(),...officeDefs(),...(isMSB()?[billingDef()]:[])];
-/* LEC details are optional, but a licence or permit number needs its date (and the other way round) */
+/* LEC details are optional: no LEC field is mandatory (values entered are still format-checked) */
 const lecDefs=()=>[
- F("lecName","LEC Name","text",{max:80,check:vName(2,80),req:()=>!!(S.f.lecLic||S.f.lecExp),hint:"Licensed Electrical Contractor"}),
- F("lecLic","License No","text",{max:20,check:vCode("License No",4,20),req:()=>!!(S.f.lecName||S.f.lecExp)}),
+ F("lecName","LEC Name","text",{max:80,check:vName(2,80),hint:"Licensed Electrical Contractor"}),
+ F("lecLic","License No","text",{max:20,check:vCode("License No",4,20)}),
  F("lecClass","Contractor Class","text",{max:10,ph:"A, B or C",check:v=>/^[A-Za-z0-9 -]{1,10}$/.test(v)?null:"Enter the class, for example A, B or C."}),
- F("lecExp","License Expiration Date","date",{check:vFuture("The licence expiry date"),req:()=>!!S.f.lecLic}),
- F("lecPermit","Supervisor Permit No","text",{max:20,check:vCode("Supervisor Permit No",4,20),req:()=>!!S.f.lecPermitTo}),
- F("lecPermitTo","Permit Valid Upto","date",{check:vFuture("The permit validity date"),req:()=>!!S.f.lecPermit})];
+ F("lecExp","License Expiration Date","date",{check:vFuture("The licence expiry date")}),
+ F("lecPermit","Supervisor Permit No","text",{max:20,check:vCode("Supervisor Permit No",4,20)}),
+ F("lecPermitTo","Permit Valid Upto","date",{check:vFuture("The permit validity date")})];
 /* Area of Site: Miscellaneous Details 2 in the Other form; Building Details (Misc. Details 1) in JVS */
 const siteAreaDef=()=>F("siteArea","Area of Site","number",{req:1,im:"decimal",area:1,ph:"0",check:v=>vArea("Site area","siteArea")(v)||(isA()?null:builtVsSite()),hint:()=>"Choose m² or sq ft; the other unit is shown alongside."+(isA()?"":siteCapHint())});
 const misc2Defs=()=>[
