@@ -122,7 +122,8 @@ input[readonly]{background:var(--bg);color:var(--ink2)}
 .mapc{height:min(460px,60vh);margin:0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#eef2f8;position:relative}
 .mp-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2);font-size:13px;padding:20px;text-align:center}
 .mp-up{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 14px 10px}.mp-pmsg{font-size:12.5px;color:var(--ink2)}
-.lsrch{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.lsrch input{flex:1;min-width:200px}.lres{display:grid;gap:6px;margin-top:8px}.lres .btn{text-align:left;white-space:normal;height:auto}.mp-sw{margin:0 14px 8px}.mp-sw .lres{margin:8px 0 0}
+.panel.decl{background:#fff8f0;border-color:#f3c9a0}.panel.decl .field{margin:0}
+.lsrch{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.lsrch.one{flex-wrap:nowrap}.lsrch.one .btn{white-space:nowrap;flex:none}.lsrch.one input{min-width:0}@media(max-width:820px){.lsrch.one{flex-wrap:wrap}.lsrch.one input{flex:1 1 100%}}.lsrch input{flex:1;min-width:200px}.lres{display:grid;gap:6px;margin-top:8px}.lres .btn{text-align:left;white-space:normal;height:auto}.mp-sw{margin:0 14px 8px}.mp-sw .lres{margin:8px 0 0}
 .mp-read{margin:8px 14px 0;font-size:13px;color:var(--ink2)}.mp-bad{color:#b42318;font-weight:600;margin-left:6px}
 .mp-pin{background:none;border:0}.mp-pin span{display:block;font-size:34px;line-height:36px;text-align:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));cursor:grab}
 .mapbox .vh{display:flex;justify-content:space-between;align-items:center}
@@ -601,7 +602,7 @@ function optUrl(o){const q=new URLSearchParams(location.search);q.delete("opt");
 const fixPrimaryCount=()=>{const c=S.conns&&S.conns[S.primary];if(c)c.count="1";};
 function save(){fixPrimaryCount();try{const c=JSON.parse(JSON.stringify(S));NOSAVE.forEach(k=>delete c.f[k]);localStorage.setItem(DRAFT_KEY,JSON.stringify(c));
   $("#draftState").textContent="Draft saved "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY));if(d&&!d.submitted){S=Object.assign(fresh(),d);if(!S.holder)S.holder="Personal";if(S.appType==="MCMSB"&&!isA())S.term="Permanent";if(isA()&&S.term==="Temporary")S.term="Permanent";if(isA()&&S.appType&&!S.f.meters)S.f.meters=S.appType==="LT"?"1":String(Math.max(2,connTotal()));if(!S.f.c_country)S.f.c_country="India";if(!S.f.c_state&&S.f.c_country==="India")S.f.c_state="Karnataka";if(!S.f.phone&&d.phones&&d.phones[0])S.f.phone=d.phones[0].num;$("#draftState").textContent="Draft restored";}}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY));if(d&&!d.submitted){S=Object.assign(fresh(),d);if(!S.holder)S.holder="Personal";if(S.appType==="MCMSB"&&!isA())S.term="Permanent";if(isA()&&S.term==="Temporary")S.term="Permanent";if(isA()&&S.appType&&!S.f.meters)S.f.meters=S.appType==="LT"?"1":String(Math.max(2,connTotal()));syncFloors(true);if(!S.f.c_country)S.f.c_country="India";if(!S.f.c_state&&S.f.c_country==="India")S.f.c_state="Karnataka";if(!S.f.phone&&d.phones&&d.phones[0])S.f.phone=d.phones[0].num;$("#draftState").textContent="Draft restored";}}catch(e){}}
 
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -688,7 +689,7 @@ function tempRecord(id){
   const name=(S.ekyc&&S.ekyc.name)||"Demo Applicant";
   const f={applicantName:name,gender:"Male",email:"applicant@example.com",phType:"Mobile",phone:"9845012345",idType:"PAN",idNum:"ABCDE1234F",
     s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",
-    lat:"13.046000 N",lng:"77.548000 E",stilt:"No",floors:"3",area:"150",areaU:"m²",
+    lat:"13.046000 N",lng:"77.548000 E",stilt:"No",floors:"3",fa0:"50",fa1:"50",fa2:"50",area:"150",areaU:"m²",
     billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",nature:"Construction",
     phase:"Three Phase",volt:"440 V",siteArea:"220",siteAreaU:"m²",
     lecName:"Ravi Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",
@@ -852,7 +853,8 @@ function pinLookup(p){
   if(S.f[p+"district"]!==m[0])S.f[p+"taluk"]="";
   S.f[p+"district"]=m[0];S.f[p+"city"]=m[1];S.f[p+"pinAuto"]=true;return true;
 }
-const supplyDefs=()=>addrDefs("s_",false);
+const supplyDefs=()=>[...addrDefs("s_",false),
+ F("poleMeter","Is an electric pole or an existing BESCOM meter available within 30 meters?","radio",{req:1,options:["Yes","No"],wide:1,reqMsg:"Select Yes or No."})];
 /* Contact address: Country and State are chosen first.
    Karnataka, India → all Karnataka districts, taluks and cities (not limited to BESCOM).
    Another Indian state → free-text District / Taluk / City and a 6-digit pincode.
@@ -935,11 +937,32 @@ const latDefs=()=>[
  /* Taken from the geo-tagged photo (read-only then); typed only if the photo has no location */
  F("lat","Latitude","text",{req:1,ph:"12.9758 N",ro:()=>S.f.geoPhotoState==="ok",check:coordCheck("lat"),hint:()=>(S.f.geoPhotoState==="ok"?"From the geo-tagged photo · ":"")+coordHint("lat")}),
  F("lng","Longitude","text",{req:1,ph:"77.6045 E",ro:()=>S.f.geoPhotoState==="ok",check:coordCheck("lng"),hint:()=>(S.f.geoPhotoState==="ok"?"From the geo-tagged photo · ":"")+coordHint("lng")})];
-const buildingDefs=()=>[
+/* Floor-wise built-up area (sq. m): one row per floor, from Total No of Floors. Total built up area is the sum of the rows (kept in S.f.area, in m²). */
+const floorCount=()=>{const n=parseInt(S.f.floors);return /^\d+$/.test(String(S.f.floors||"").trim())&&n>=1&&n<=200?n:0;};
+const floorLabel=i=>S.f.stilt==="Yes"?(i===0?"Stilt floor":i===1?"Ground floor":"Floor "+(i-1)):(i===0?"Ground floor":"Floor "+i);
+function recomputeArea(){const n=floorCount();let t=0,any=false;
+  for(let i=0;i<n;i++){const v=parseFloat(S.f["fa"+i]);if(!isNaN(v)){t+=v;any=true;}}
+  if(any){S.f.area=String(+t.toFixed(2));S.f.areaU="m²";}else{delete S.f.area;}}
+/* Keeps the floor rows in step with Total No of Floors. fill: spread an existing total (old drafts, fetched or demo data) evenly over the floors */
+function syncFloors(fill){const n=floorCount();
+  Object.keys(S.f).forEach(k=>{if(/^fa\d+$/.test(k)&&+k.slice(2)>=n)delete S.f[k];});
+  if(fill&&n>0&&S.f.area&&!Array.from({length:n},(_,i)=>S.f["fa"+i]).some(v=>v)){const per=+(m2Of("area")/n).toFixed(2);if(per>0)for(let i=0;i<n;i++)S.f["fa"+i]=String(per);}
+  recomputeArea();}
+const floorDefs=()=>Array.from({length:floorCount()},(_,i)=>{const lab=floorLabel(i),stilt=i===0&&S.f.stilt==="Yes";
+  return F("fa"+i,`Built-up area: ${lab}`,"number",{req:1,im:"decimal",ph:"0",unit:"sq. m",conv:"sqft",check:v=>vNum("Built-up area",stilt?0:0.01,1000000)(v)});});
+const totalAreaDef=()=>F("area","Total built up area","ro",{value:()=>S.f.area?areaText("area"):"",ph:"Sum of the floor-wise areas",check:()=>builtVsSite(),hint:()=>"Sum of the floor-wise built-up areas."+builtCapHint()});
+const sanctionDefs=()=>[
+ F("sanNo","Sanction Plan Number","text",{req:1,max:30,check:vCode("Sanction Plan Number",3,30)}),
+ F("sanDate","Sanction Plan Date","date",{req:1,check:v=>!/^\d{4}-\d{2}-\d{2}$/.test(v)?"Enter a valid date.":v>todayISO()?"The Sanction Plan date can't be in the future.":null}),
+ F("sanAuth","Sanctioning Authority","text",{req:1,max:80,ph:"For example BBMP, BDA or Gram Panchayat",check:vText(80)})];
+const declDef=()=>F("bldgDecl","<b>Self-declaration (KERC Conditions of Supply, Clause 43.00):</b> I declare that the building is constructed as per the Sanction Plan, and that the number of floors and the floor-wise built-up areas given above are correct. I understand that if any discrepancy is found during inspection, my application will be rejected or my connection disconnected at any stage, even after the supply has been sanctioned, under Clause 43.00 of the KERC Conditions of Supply.","check",{req:1,reqMsg:"Tick the self-declaration to continue."});
+const buildingBase=()=>[
  F("stilt","Stilt Floor Available","select",{req:1,options:["Yes","No"]}),
- F("floors","Total No of Floors <small class=\"lblsub\">(Including Stilt floor)</small>","number",{req:1,im:"numeric",check:v=>vInt("Number of floors",1,200)(v)||(S.f.stilt==="Yes"&&+v<2?"With a stilt floor, Total No of Floors must be at least 2 (stilt + 1 floor).":null)}),
- F("area","Total built up area","number",{req:1,im:"decimal",area:1,ph:"0",check:v=>vArea("Built up area","area")(v)||builtVsSite(),hint:()=>"Choose m² or sq ft; the other unit is shown alongside."+builtCapHint()}),
- ...(isA()?[siteAreaDef()]:[])];
+ F("floors","Total No of Floors <small class=\"lblsub\">(Including Stilt floor)</small>","number",{req:1,im:"numeric",check:v=>vInt("Number of floors",1,200)(v)||(S.f.stilt==="Yes"&&+v<2?"With a stilt floor, Total No of Floors must be at least 2 (stilt + 1 floor).":null)})];
+const buildingDefs=()=>[...buildingBase(),...floorDefs(),totalAreaDef(),...(isA()?[siteAreaDef()]:[]),...sanctionDefs(),declDef()];
+const rBuilding=()=>`<h3 class="subh"><span>🏢</span>Building Details</h3>${grid(buildingBase())}<div id="floorRows">${grid(floorDefs())}</div>${grid([totalAreaDef(),...(isA()?[siteAreaDef()]:[])])}<h3 class="subh"><span>📐</span>Sanction Plan details</h3>${grid(sanctionDefs())}<div class="panel decl" style="margin-top:14px">${grid([declDef()])}</div>`;
+function refreshFloorRows(){const box=$("#floorRows");if(box)box.innerHTML=grid(floorDefs());
+  const a=$("#f_area");if(a){a.value=S.f.area?areaText("area"):"";const h=a.closest(".field").querySelector(".hint");if(h)h.textContent="Sum of the floor-wise built-up areas."+builtCapHint();}}
 /* Type of Billing: under Power Supply Required For; for MSB (no such field) after the connection rows */
 const billingDef=()=>F("billing","Type of Billing","radio",{options:["Postpaid","Prepaid"],wide:1});
 /* MSB totals from the connection rows: load × number of connections with same details */
@@ -1122,8 +1145,7 @@ function rLocation(part){
   const gp=files.geoPhoto, st=S.f.geoPhotoState;
   const geo=`<div class="panel geo" data-field="geoPhoto" style="margin-top:0"><h3>Building/Site location</h3>
     <p class="note" style="margin:0 0 10px">Search for a place, use your current location, or choose the location on a map by dragging the pin. The Sub Division and Section Office are found from the Latitude and Longitude. If you upload the Geo-Tagged Building/Site photo in Document Upload, the location is read from it.</p>
-    <div class="inline wrap">${tempLocked("lat")?"":`<button class="btn" data-act="geo">⌖ Use my current location</button><button class="btn" data-act="mapPick">📍 Choose on map</button>`}</div>${tempLocked("lat")?`<div class="hint" style="margin-top:6px">🔒 Latitude and Longitude come from the Temporary Account. The photo is still needed for Document Upload.</div>`:""}
-    <div class="lsrch"><input type="text" id="locQ" maxlength="100" placeholder="Search a place, area, landmark or pincode" aria-label="Search location" value="${esc(UI.locQ||"")}"><button type="button" class="btn" data-act="locSearch">🔍 Search</button></div><div class="lres" id="locRes" aria-live="polite">${UI.locHTML||""}</div>
+    <div class="lsrch one"><input type="text" id="locQ" maxlength="100" placeholder="Search a place, area, landmark or pincode" aria-label="Search location" value="${esc(UI.locQ||"")}"><button type="button" class="btn" data-act="locSearch">🔍 Search</button><button type="button" class="btn" data-act="geo">⌖ Use my current location</button><button type="button" class="btn" data-act="mapPick">📍 Choose on map</button></div><div class="lres" id="locRes" aria-live="polite">${UI.locHTML||""}</div>
     ${docErr.geoPhoto?`<div class="st bad" style="margin-top:8px">✕ ${esc(docErr.geoPhoto)}</div>`:""}
     ${gp?`<div class="st ${st==="ok"?"ok":st==="nogps"?"bad":""}" style="margin-top:8px">${st==="ok"?"✓ Location read from":st==="nogps"?"⚠ No location found in":"Selected:"} ${esc(gp.name)}${st==="nogps"?". Turn on location for the camera and retake it, or type the Latitude and Longitude below.":""} <button class="btn sm view" data-act="viewDoc" data-k="geoPhoto">👁 View</button></div><div style="margin-top:8px">${thumbBtn("geoPhoto")}</div>`:""}
     <div class="err"></div></div>`;
@@ -1261,7 +1283,7 @@ const SECS=[
  {r:rPersonalStep,v:vPersonal,sum:()=>[S.holder==="Business"?S.f.company:S.f.applicantName,S.f.email].filter(Boolean).join(" · ")},
  {r:rSupply,v:vSupply,sum:()=>[[S.f.s_taluk,S.f.s_district,S.f.s_pin].filter(Boolean).join(", "),S.f.section?`${S.f.section} (${soNo(S.f.section)})`:""].filter(Boolean).join(" · ")},
  {r:rContact,v:()=>checkDefs(corrDefs()),sum:()=>S.f.c_same?"Same as supply address":[S.f.c_a1,S.f.c_city,S.f.c_state].filter(Boolean).join(", ")},
- {r:()=>grid(miscDefs())+`<h3 class="subh"><span>🏢</span>Building Details</h3>${grid(buildingDefs())}`+rMeter(),v:()=>checkDefs([...miscDefs(),...buildingDefs()]),sum:()=>[isMSB()?"":LABEL(S.f.psr),totalLoad()?totalLoad()+" KW":""].filter(Boolean).join(" · ")},
+ {r:()=>grid(miscDefs())+rBuilding()+rMeter(),v:()=>checkDefs([...miscDefs(),...buildingDefs()]),sum:()=>[isMSB()?"":LABEL(S.f.psr),totalLoad()?totalLoad()+" KW":""].filter(Boolean).join(" · ")},
  {defs:lecDefs,optional:1,sum:()=>S.f.lecName||"Not provided"},
  {defs:misc2Defs,sum:()=>S.f.siteArea?`Site area ${areaText("siteArea")}`:""},
  {r:rDocs,v:vDocs,sum:()=>`${DOCS.filter(d=>files[d.k]).length} of ${DOCS.length} uploaded`},
@@ -1390,7 +1412,8 @@ const DEMO_BASE={gender:"Male",email:"demo.applicant@example.com",phType:"Mobile
   s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",stilt:"No",floors:"2",area:"120",areaU:"m²",
   c_same:"Yes",c_country:"India",c_state:"Karnataka",c_pin:"560013",c_district:"Bengaluru Urban",c_taluk:"Bengaluru North",c_city:"Bengaluru",
   c_a1:"No. 12, 3rd Cross, HMT Layout",c_a2:"Near Jalahalli Cross",billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",
-  lecName:"Demo Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",siteArea:"200",siteAreaU:"m²"};
+  lecName:"Demo Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",siteArea:"200",siteAreaU:"m²",
+  poleMeter:"Yes",sanNo:"BBMP/SP/2024/1234",sanDate:"2024-03-15",sanAuth:"BBMP",bldgDecl:true};
 const DEMOS={
   domestic:{label:"Domestic LT1 · 3 kW",note:"Personal · Single Phase allowed",appType:"LT",holder:"Personal",name:"Ravi Kumar",
     f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V"}},
@@ -1435,7 +1458,7 @@ async function fillDemo(key){
   if(d.conns){S.conns=d.conns.map(c=>({...c}));S.primary=0;}
   if(d.xpn)S.xpn=d.xpn;
   if(isA()){S.f.jvsTerms=true;S.f.meters=String(d.conns?connTotal():1);} /* JVS: terms accepted; meters from the rows */
-  geofence();
+  syncFloors(true);geofence();
   Object.keys(files).forEach(k=>delete files[k]);Object.keys(docErr).forEach(k=>delete docErr[k]);
   DOCS.forEach((doc,i)=>files[doc.k]=made[i]);
   S.f.geoPhotoState="nogps";
@@ -1707,6 +1730,8 @@ main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   if(k==="pan"||(k==="idNum"&&S.f.idType==="PAN")){const c=t.value.replace(/\s/g,"").toUpperCase();if(c!==t.value){const p=t.selectionStart-(t.value.slice(0,t.selectionStart).match(/\s/g)||[]).length;t.value=c;t.setSelectionRange(p,p);}}
   S.f[k]=t.value;clearErr(t);
   if(k==="applicantName"&&S.tempDetails)return nameEdited(t);
+  if(k==="floors"){syncFloors();refreshFloorRows();}
+  if(/^fa\d+$/.test(k)){recomputeArea();const a=$("#f_area");if(a){a.value=S.f.area?areaText("area"):"";const h=a.closest(".field").querySelector(".hint");if(h)h.textContent="Sum of the floor-wise built-up areas."+builtCapHint();}}
   if(k==="loadKw"){const tl=$("#f_totalLoad");if(tl){tl.value=totalLoadText();const h=tl.closest(".field").querySelector(".hint");if(h)h.textContent=totalLoadHint();}}
   /* load above 5 kW: Required Phase fixed to Three Phase (Voltage follows); at or below 5 kW it can be chosen */
   if(k==="loadKw"){const w=wantsThree(t.value),p=$("#f_phase");
@@ -1744,6 +1769,7 @@ main.addEventListener("change",e=>{const t=e.target,sec=t.closest("section"),i=s
   if(["subdiv","section"].includes(k)&&i!==SEC_MISC)renderSec(SEC_MISC);
   if(k==="authMode"){S.otpSent=false;S.f.bioCaptured="";}
   if(/^(area|siteArea)U$/.test(k)){const b=k.slice(0,-1),n=+S.f[b];if(n>0)S.f[b]=String(+(t.value==="sq ft"?n*SQFT:n/SQFT).toFixed(2));}
+  if(k==="stilt"||k==="floors")syncFloors();
   if(k==="phase")S.f.volt=voltFor(t.value);
   if(k==="loadKw"&&wantsThree(t.value)){S.f.phase="Three Phase";S.f.volt=voltFor(S.f.phase);}
   if(k==="psr"&&!isA()&&!PAN_CATS.includes(S.f.psr))delete S.f.pan;
