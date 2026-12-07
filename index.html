@@ -892,9 +892,8 @@ const premiseDefs=()=>[
  F("ptid","Property Tax ID (SAS Application No.)","text",{req:1,max:30,check:vCode("Property Tax ID",5,30),show:()=>isBBMP()&&!S.f.noPtid}),
  F("noPtid","I do not have PTID","check",{show:isBBMP}),
  F("ptidAlt","Alternatives of PTID of BBMP","select",{req:1,options:["Authorization by BBMP (for Street Vendors. Etc.)","Any other Govt.Agency authorization","Registered Sale Deed Number and Date proving Ownership","Others"],wide:1,show:()=>isBBMP()&&S.f.noPtid}),
- F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid}),
- /* Ownership disclaimer: JVS only (removed from the Other form); mandatory when the applicant gives an alternative to the PTID */
- F("ownDisclaimer","<b>Ownership Disclaimer:</b> I understand that the sanction of power supply does not confer or validate legal title or ownership of the property, as per the KERC Conditions of Supply.","check",{req:1,reqMsg:"Tick the box to accept the Ownership Disclaimer.",show:()=>isA()&&isBBMP()&&S.f.noPtid})];
+ F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid})];
+
 /* Sub Division is fetched from Latitude/Longitude (read-only) and fills the Division.
    Only when the point is outside the mapped area can the applicant choose it. */
 /* Manual choice only inside BESCOM's area but away from the mapped reference points */
@@ -1064,7 +1063,7 @@ function rTerm(){
 </div>`;
   /* JVS: only the Temporary Account Id. Get Details or Skip => Permanent */
   if(isA()){const t=S.tempDetails||S.tempSkipped?"Permanent":"";
-    return (t?`<div class="field" data-field="term"><span class="flabel">Connection Type</span><div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>${t}</b><span>${t==="Permanent"?"Details fetched from the Temporary Account.":"No Temporary Account Id: applying for a Permanent connection."}</span></button></div></div>`:"")
+    return (t?`<div class="field" data-field="term"><span class="flabel">Connection Type</span><div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>${t}</b><span>${S.tempDetails?"Details fetched from the Temporary Account.":"No Temporary Account Id: applying for a Permanent connection."}</span></button></div></div>`:"")
       +tempPanel("If you have a temporary connection, enter its Temporary Account Id and select Get Details: its details are filled in. Otherwise select Skip. Either way the application is for a Permanent connection.");}
   /* MC/MSB: Permanent only, already selected; no Temporary option */
   if(msb)return `<div class="field" data-field="term"><span class="flabel">Connection Type</span>
@@ -1121,14 +1120,13 @@ function rHolder(){
 function rPersonal(){return grid(personDefs());}
 function rLocation(part){
   const gp=files.geoPhoto, st=S.f.geoPhotoState;
-  const geo=`<div class="panel geo" data-field="geoPhoto" style="margin-top:0"><h3>Upload the Geo-Tagged Building/Site photo</h3>
-    <p class="note" style="margin:0 0 10px">Take or choose a photo of the building with location turned on. Latitude and Longitude are read from the photo, and the Sub Division and Section Office are found from them. You can also search for a place, or choose the location on a map by dragging the pin.</p>
-    <div class="inline wrap"><span class="btn filebtn">📷 ${gp?"Change photo":"Take / choose photo"}<input type="file" data-geo="1" accept="image/*,.jpg,.jpeg,.jpe,.jfif" aria-label="Geo-Tagged Building/Site photo"></span>
-      ${tempLocked("lat")?"":`<button class="btn" data-act="geo">⌖ Use my current location</button><button class="btn" data-act="mapPick">📍 Choose on map</button>`}</div>${tempLocked("lat")?`<div class="hint" style="margin-top:6px">🔒 Latitude and Longitude come from the Temporary Account. The photo is still needed for Document Upload.</div>`:""}
+  const geo=`<div class="panel geo" data-field="geoPhoto" style="margin-top:0"><h3>Building/Site location</h3>
+    <p class="note" style="margin:0 0 10px">Search for a place, use your current location, or choose the location on a map by dragging the pin. The Sub Division and Section Office are found from the Latitude and Longitude. If you upload the Geo-Tagged Building/Site photo in Document Upload, the location is read from it.</p>
+    <div class="inline wrap">${tempLocked("lat")?"":`<button class="btn" data-act="geo">⌖ Use my current location</button><button class="btn" data-act="mapPick">📍 Choose on map</button>`}</div>${tempLocked("lat")?`<div class="hint" style="margin-top:6px">🔒 Latitude and Longitude come from the Temporary Account. The photo is still needed for Document Upload.</div>`:""}
     <div class="lsrch"><input type="text" id="locQ" maxlength="100" placeholder="Search a place, area, landmark or pincode" aria-label="Search location" value="${esc(UI.locQ||"")}"><button type="button" class="btn" data-act="locSearch">🔍 Search</button></div><div class="lres" id="locRes" aria-live="polite">${UI.locHTML||""}</div>
     ${docErr.geoPhoto?`<div class="st bad" style="margin-top:8px">✕ ${esc(docErr.geoPhoto)}</div>`:""}
     ${gp?`<div class="st ${st==="ok"?"ok":st==="nogps"?"bad":""}" style="margin-top:8px">${st==="ok"?"✓ Location read from":st==="nogps"?"⚠ No location found in":"Selected:"} ${esc(gp.name)}${st==="nogps"?". Turn on location for the camera and retake it, or type the Latitude and Longitude below.":""} <button class="btn sm view" data-act="viewDoc" data-k="geoPhoto">👁 View</button></div><div style="margin-top:8px">${thumbBtn("geoPhoto")}</div>`:""}
-    <div class="hint" style="margin-top:6px">This photo is also used as the Geo-Tagged Building/Site photo in Document Upload.</div><div class="err"></div></div>`;
+    <div class="err"></div></div>`;
   const so=S.f.section?`<div class="so" role="note"><div class="of">For verification with your Section Office</div>
     <dl class="kv"><dt>Section Office</dt><dd>${esc(S.f.section)}</dd><dt>SO No.</dt><dd>${esc(soNo(S.f.section))} <span class="tbd">sample</span></dd><dt>Sub Division</dt><dd>${esc(S.f.subdiv)}</dd><dt>Division</dt><dd>${esc(divisionOf(S.f.subdiv))}</dd></dl>
     <div class="hint" style="margin-top:6px">Quote the SO No. when you contact or visit the Section Office.</div></div>`:"";
