@@ -560,7 +560,7 @@ const SECTION_GEO={"ABBIGERE OMU":[13.073,77.523],"BEML OMU":[13.035,77.530],"JA
 const GEO_RADIUS_KM=8;
 const divisionOf=sd=>sd?(sd[0]==="C"?"Division C (sample)":"Division E (sample)"):"";
 const soNo=sec=>{if(!sec)return "";const sd=S.f.subdiv||"";const list=secOptions();return "SO-"+sd.split(" ")[0]+"-"+String(Math.max(1,list.indexOf(sec)+1)).padStart(2,"0");};
-const STEP_NAMES=["eKYC","Application Details","Personal Details","Power Supply Required at (Address)","Contact Address","Miscellaneous Details 1","LEC Details","Miscellaneous Details 2","Document Upload","Review & Submit"];
+const STEP_NAMES=["eKYC","Application Details","Personal Details","Connection Address","Contact Address","Miscellaneous Details 1","LEC Details","Miscellaneous Details 2","Document Upload","Review & Submit"];
 /* Section positions used by code (the geo-tagged photo lives inside the address step; building details are in Miscellaneous Details 1) */
 /* Shorter names for the arrow step bar (full names are used in each step heading) */
 const STEP_SHORT=["eKYC","Application","Personal Details","Supply Address","Contact Address","Misc. Details 1","LEC Details","Misc. Details 2","Documents","Review"];
@@ -1276,11 +1276,11 @@ function vPersonal(){const e=checkDefs(personDefs());
 /* One section: personal details, power supply address, contact address */
 /* Personal Details */
 function rPersonalStep(){return `${S.nameFree&&!S.tempDetails?`<div class="banner warn" style="margin:0 0 14px">The Applicant Name was changed, so the details fetched from the Temporary Account have been cleared. Enter the details yourself.</div>`:""}${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. All of these details can be edited. If you change the <b>Applicant Name</b>, all the fetched details are cleared.</div>`:""}${rPersonal()}`;}
-/* Power Supply Required at (Address): geo-tagged photo first, then address (and MC/MSB connections). Building details are in Miscellaneous Details 1. */
+/* Connection Address: geo-tagged photo first, then address (and MC/MSB connections). Building details are in Miscellaneous Details 1. */
 function vSupply(){return [...checkDefs(supplyDefs()),...vLocation()];}
 function rSupply(){
   return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. All of these details can be edited. If you change the <b>Applicant Name</b>, all the fetched details are cleared.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📷</span>Geo-Tagged Building/Site Photo</h3><div class="locwrap">${rLocation("top")}</div>
-   <h3 class="subh"><span>⚡</span>Power Supply Required at (Address)</h3>${grid(supplyDefs())}
+   <h3 class="subh"><span>⚡</span>Connection Address</h3>${grid(supplyDefs())}
    ${isMSB()?`<h3 class="subh"><span>🔌</span>Connections</h3>${rLocation("conns")}`:""}`;
 }
 /* Contact Address is its own step, right after the applicant and address step */
