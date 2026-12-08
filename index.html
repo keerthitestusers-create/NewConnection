@@ -124,6 +124,9 @@ input[readonly]{background:var(--bg);color:var(--ink2)}
 .mp-up{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 14px 10px}.mp-pmsg{font-size:12.5px;color:var(--ink2)}
 .panel.decl{background:#fff8f0;border-color:#f3c9a0}.panel.decl .field{margin:0}
 .floorbtns{display:flex;align-items:center;gap:10px;margin:2px 0 14px}.floorhint{font-size:13px;color:var(--ink2)}
+.acc{border:1px solid #d7dff0;border-radius:12px;margin:0 0 12px;background:#fff}.acc>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;font-weight:700;font-size:15px;color:var(--acc-ink);cursor:pointer;list-style:none}
+.acc>summary::-webkit-details-marker{display:none}.acc>summary::before{content:"▸";margin-right:8px;transition:transform .15s}.acc[open]>summary::before{transform:rotate(90deg)}.acc>summary>span:first-child{flex:1}
+.acctag{font-size:12px;font-weight:600;color:var(--ink2);background:#eef2fb;border-radius:999px;padding:3px 10px}.acctag.bad{color:#b42318;background:#fdecea}.accb{padding:4px 16px 16px;border-top:1px dashed #d7dff0}
 .opt.dis{opacity:.55;cursor:not-allowed}.opt.dis .ibtn{pointer-events:auto}
 .lsrch{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.lsrch.one{flex-wrap:nowrap}.lsrch.one .btn{white-space:nowrap;flex:none}.lsrch.one input{min-width:0}@media(max-width:820px){.lsrch.one{flex-wrap:wrap}.lsrch.one input{flex:1 1 100%}}.lsrch input{flex:1;min-width:200px}.lres{display:grid;gap:6px;margin-top:8px}.lres .btn{text-align:left;white-space:normal;height:auto}.mp-sw{margin:0 14px 8px}.mp-sw .lres{margin:8px 0 0}
 .mp-read{margin:8px 14px 0;font-size:13px;color:var(--ink2)}.mp-bad{color:#b42318;font-weight:600;margin-left:6px}
@@ -576,12 +579,12 @@ const SECTION_GEO={"ABBIGERE OMU":[13.073,77.523],"BEML OMU":[13.035,77.530],"JA
 const GEO_RADIUS_KM=8;
 const divisionOf=sd=>sd?(sd[0]==="C"?"Division C (sample)":"Division E (sample)"):"";
 const soNo=sec=>{if(!sec)return "";const sd=S.f.subdiv||"";const list=secOptions();return "SO-"+sd.split(" ")[0]+"-"+String(Math.max(1,list.indexOf(sec)+1)).padStart(2,"0");};
-const STEP_NAMES=["eKYC","Application Details","Personal Details","Connection Address","Contact Address","Miscellaneous Details 1","LEC Details","Miscellaneous Details 2","Document Upload","Review & Submit"];
+const STEP_NAMES=["eKYC","Application Details","Personal Details","Connection Address","Contact Address","Miscellaneous Details 1","LEC Details & Miscellaneous Details 2","Miscellaneous Details 2","Document Upload","Review & Submit"];
 /* Section positions used by code (the geo-tagged photo lives inside the address step; building details are in Miscellaneous Details 1) */
 /* Shorter names for the arrow step bar (full names are used in each step heading) */
-const STEP_SHORT=["eKYC","Application","Personal Details","Connection Address","Contact Address","Misc. Details 1","LEC Details","Misc. Details 2","Documents","Review"];
+const STEP_SHORT=["eKYC","Application","Personal Details","Connection Address","Contact Address","Misc. Details 1","LEC & Misc. 2","Misc. Details 2","Documents","Review"];
 /* Steps not used by a form: JVS has no LEC Details (6) and no Miscellaneous Details 2 (7) */
-const hiddenStep=i=>isA()&&(i===6||i===7);
+const hiddenStep=i=>i===7||(isA()&&i===6); /* Misc. Details 2 sits inside step 7 (LEC Details); JVS has neither */
 const visSteps=()=>STEP_NAMES.map((_,i)=>i).filter(i=>!hiddenStep(i));
 const stepPos=i=>visSteps().indexOf(i);
 const SEC_APP=1, SEC_APPL=2, SEC_LOC=3, SEC_CONTACT=4, SEC_MISC=5, SEC_DOCS=8, SEC_REVIEW=9;
@@ -909,7 +912,8 @@ const premiseDefs=()=>[
  F("ptid","Property Tax ID (SAS Application No.)","text",{req:1,max:30,check:vCode("Property Tax ID",5,30),show:()=>isBBMP()&&!S.f.noPtid}),
  F("noPtid","I do not have PTID","check",{show:isBBMP}),
  F("ptidAlt","Alternatives of PTID of BBMP","select",{req:1,options:["Authorization by BBMP (for Street Vendors. Etc.)","Any other Govt.Agency authorization","Registered Sale Deed Number and Date proving Ownership","Others"],wide:1,show:()=>isBBMP()&&S.f.noPtid}),
- F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid})];
+ F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid}),
+ ownDef()];
 
 /* Sub Division is fetched from Latitude/Longitude (read-only) and fills the Division.
    Only when the point is outside the mapped area can the applicant choose it. */
@@ -985,10 +989,10 @@ const sanctionDefs=()=>[
  F("sanDate","Sanction Plan Date","date",{req:1,check:v=>!/^\d{4}-\d{2}-\d{2}$/.test(v)?"Enter a valid date.":v>todayISO()?"The Sanction Plan date can't be in the future.":null}),
  F("sanAuth","Sanctioning Authority","text",{req:1,max:80,ph:"For example BBMP, BDA or Gram Panchayat",check:vText(80)})];
 const declDef=()=>F("bldgDecl","<b>Self-declaration (KERC Conditions of Supply, Clause 43.00):</b> I declare that the building is constructed as per the Sanction Plan, and that the number of floors and the floor-wise built-up areas given above are correct. I understand that if any discrepancy is found during inspection, my application will be rejected or my connection disconnected at any stage, even after the supply has been sanctioned, under Clause 43.00 of the KERC Conditions of Supply.","check",{req:1,reqMsg:"Tick the self-declaration to continue."});
-const ownDef=()=>F("ownDisclaimer","<b>Ownership Disclaimer:</b> I understand that the sanction of power supply does not confer or validate any legal title or ownership of the property, as per the KERC Conditions of Supply. I shall keep BESCOM protected against any civil litigation or claim arising out of any dispute over the ownership or title of the property.","check",{req:1,reqMsg:"Tick the Ownership Disclaimer to continue."});
+const ownDef=()=>F("ownDisclaimer","<b>Ownership Disclaimer:</b> I understand that the sanction of power supply does not confer or validate any legal title or ownership of the property, as per the KERC Conditions of Supply. I shall keep BESCOM protected against any civil litigation or claim arising out of any dispute over the ownership or title of the property.","check",{req:1,show:()=>isBBMP()&&!!S.f.noPtid,reqMsg:"Tick the Ownership Disclaimer to continue."});
 const buildingBase=()=>[F("stilt","Stilt Floor Available","select",{req:1,options:["Yes","No"]})];
-const buildingDefs=()=>[...buildingBase(),...floorDefs(),floorsDef(),totalAreaDef(),siteAreaDef(),...sanctionDefs(),declDef(),ownDef()];
-const rBuilding=()=>`<h3 class="subh"><span>🏢</span>Building Details</h3>${grid(buildingBase())}<div id="floorRows">${grid(floorDefs())}</div>${floorBtns()}${grid([floorsDef(),totalAreaDef(),siteAreaDef()])}<h3 class="subh"><span>📐</span>Sanction Plan details</h3>${grid(sanctionDefs())}<div class="panel decl" style="margin-top:14px">${grid([declDef(),ownDef()])}</div>`;
+const buildingDefs=()=>[...buildingBase(),...floorDefs(),floorsDef(),totalAreaDef(),siteAreaDef(),...sanctionDefs(),declDef()];
+const rBuilding=()=>`<h3 class="subh"><span>🏢</span>Building Details</h3>${grid(buildingBase())}<div id="floorRows">${grid(floorDefs())}</div>${floorBtns()}${grid([floorsDef(),totalAreaDef(),siteAreaDef()])}<h3 class="subh"><span>📐</span>Sanction Plan details</h3>${grid(sanctionDefs())}<div class="panel decl" style="margin-top:14px">${grid([declDef()])}</div>`;
 function refreshFloorRows(){const a=$("#f_area");if(a){a.value=S.f.area?areaText("area"):"";const h=a.closest(".field").querySelector(".hint");if(h)h.textContent="Sum of the floor-wise built-up areas."+builtCapHint();}}
 /* Type of Billing: under Power Supply Required For; for MSB (no such field) after the connection rows */
 const billingDef=()=>F("billing","Type of Billing","radio",{options:["Postpaid","Prepaid"],wide:1});
@@ -1290,8 +1294,8 @@ function rReview(){
    [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),...supplyDefs()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs()]):[])]],
    [SEC_CONTACT,S.f.c_same?[["Contact address","Same as the supply address"]]:reviewRows(corrDefs())],
    [SEC_MISC,reviewRows([...miscDefs(),...buildingDefs()])],
-   [6,reviewRows(lecDefs())],
-   [7,reviewRows(misc2Defs())],
+   [6,[...reviewRows(lecDefs()),...reviewRows(misc2Defs())]],
+   [7,[]],
    [SEC_DOCS,DOCS.map(d=>[d.name,files[d.k]?files[d.k].name:""]).filter(r=>r[1])]];
   cards.splice(0,cards.length,...cards.filter(([i])=>!hiddenStep(i)));
   const bad=i=>i<SEC_REVIEW&&validate(i).length;
@@ -1311,7 +1315,7 @@ const SECS=[
  {r:rSupply,v:vSupply,sum:()=>[[S.f.s_taluk,S.f.s_district,S.f.s_pin].filter(Boolean).join(", "),S.f.section?`${S.f.section} (${soNo(S.f.section)})`:""].filter(Boolean).join(" · ")},
  {r:rContact,v:()=>checkDefs(corrDefs()),sum:()=>S.f.c_same?"Same as supply address":[S.f.c_a1,S.f.c_city,S.f.c_state].filter(Boolean).join(", ")},
  {r:()=>grid(miscDefs())+rBuilding()+rMeter(),v:()=>checkDefs([...miscDefs(),...buildingDefs()]),sum:()=>[isMSB()?"":LABEL(S.f.psr),totalLoad()?totalLoad()+" KW":""].filter(Boolean).join(" · ")},
- {defs:lecDefs,optional:1,sum:()=>S.f.lecName||"Not provided"},
+ {r:rLecMisc2,v:()=>[...checkDefs(lecDefs()),...checkDefs(misc2Defs())],sum:()=>[S.f.lecName?"LEC: "+S.f.lecName:"LEC not provided",S.f.nature?"":""].filter(Boolean).join(" · ")},
  {defs:misc2Defs,sum:()=>""},
  {r:rDocs,v:vDocs,sum:()=>`${DOCS.filter(d=>files[d.k]).length} of ${DOCS.length} uploaded`},
  {r:rReview,v:()=>S.f.declare?[]:[["declare","Tick the box to agree to the Declaration before submitting."]],sum:()=>S.f.declare?"Declaration accepted":""}];
@@ -1332,6 +1336,11 @@ function rSupply(){
    <h3 class="subh"><span>⚡</span>Connection Address</h3>${grid(supplyDefs())}
    ${isMSB()?`<h3 class="subh"><span>🔌</span>Connections</h3>${rLocation("conns")}`:""}`;
 }
+/* LEC Details and Miscellaneous Details 2: two collapsed sections in one step; click a heading to open it */
+function rLecMisc2(){UI.acc=UI.acc||{};
+  const bad=d=>checkDefs(d).length;
+  const acc=(id,title,tag,defs)=>`<details class="acc" data-acc="${id}" ${UI.acc[id]?"open":""}><summary><span>${title}</span><span class="acctag ${bad(defs)&&id==="misc2"?"bad":""}">${tag}</span></summary><div class="accb">${grid(defs)}</div></details>`;
+  return acc("lec","LEC Details","Optional",lecDefs())+acc("misc2","Miscellaneous Details 2",bad(misc2Defs())?"Required":"✓ Done",misc2Defs());}
 /* Contact Address is its own step, right after the applicant and address step */
 function rContact(){
   return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">All details can be edited, including the Contact Address. They came from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>.</div>`:""}${grid(corrDefs())}`;
@@ -1417,6 +1426,7 @@ function showErrors(i,errs){
   const general=[];
   errs.forEach(([k,m])=>{const f=k&&sec.querySelector(`[data-field="${k}"]`);
     if(f){f.classList.add("bad");const e=f.querySelector(".err");if(e&&!e.textContent)e.textContent=m;}else general.push(m);});
+  sec.querySelectorAll(".field.bad").forEach(f=>{const d=f.closest("details.acc");if(d){d.open=true;(UI.acc=UI.acc||{})[d.dataset.acc]=true;}});
   sec.querySelectorAll(".field:not(.bad) .err").forEach(e=>e.textContent="");
   if(ban){ban.hidden=!errs.length;ban.textContent=errs.length?(general[0]||`Check the ${errs.length} highlighted field${errs.length>1?"s":""}.`):"";}
   const first=sec.querySelector(".field.bad input:not([readonly]),.field.bad select,.field.bad button,.field.bad");
@@ -1738,6 +1748,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(
 document.addEventListener("keydown",e=>{const t=e.target;if((e.key==="Enter"||e.key===" ")&&t.classList.contains("opt")){e.preventDefault();A.pickType(t);}
 });
 const main=document.getElementById("main");
+main.addEventListener("toggle",e=>{const d=e.target;if(d&&d.matches&&d.matches("details.acc")){(UI.acc=UI.acc||{})[d.dataset.acc]=d.open;}},true);
 /* Location search: remember the text, Enter searches, a result button fills Latitude / Longitude */
 main.addEventListener("input",e=>{if(e.target.id==="locQ")UI.locQ=e.target.value;});
 main.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="locQ"){e.preventDefault();A.locSearch();}});
