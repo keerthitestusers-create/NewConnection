@@ -350,6 +350,7 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
 .lmsg{margin-top:8px;font-size:13px;color:var(--ink2)}
 .floors{margin-top:12px;border:1px dashed #d7dff0;border-radius:var(--r);padding:12px;background:#fbfcff}
 .floors>.flabel{font-weight:600}
+.floors .phrow{align-items:center}.floors .phrow .uwrap{flex:1;min-width:0}.floors .grid .uwrap{max-width:560px}.fdel{flex:none;color:var(--err);border-color:#f3c2c2}.fdel:hover{background:var(--err-bg)}
 .floorbtns{display:flex;align-items:center;gap:10px;margin:12px 0 2px;flex-wrap:wrap}.floorhint{font-size:13px;color:var(--ink2)}
 .panel.decl .grid{margin-top:0}.panel.decl .check{background:#fff;border:1px solid #f3d9a4;border-radius:10px;padding:10px 12px}
 .coll{border:1px solid var(--line);border-radius:var(--r);margin-top:12px;background:#fff}
@@ -985,7 +986,9 @@ const latDefs=()=>[
 /* Building Details (both forms): one built-up area row per floor (stilt row on top when there is one).
    Total No of Floors and Total built up area are counted from the rows. Stored as fl_s, fl_0, fl_1, ... (+ unit fl_0U); S.f.nfl = number of floors above the stilt. */
 const MAX_FLOORS=200;
-const nFloors=()=>Math.min(MAX_FLOORS,Math.max(1,parseInt(S.f.nfl)||1));
+/* With a stilt floor only Floor 1 (the stilt) is shown at first; without one, Floor 1 is the ground floor */
+const minFloors=()=>S.f.stilt==="Yes"?0:1;
+const nFloors=()=>{const v=parseInt(S.f.nfl);return Math.min(MAX_FLOORS,Math.max(minFloors(),isNaN(v)?1:v));};
 const floorKeys=()=>[...(S.f.stilt==="Yes"?["fl_s"]:[]),...Array.from({length:nFloors()},(_,j)=>"fl_"+j)];
 function syncBuild(){
   if(S.f.stilt!=="Yes"){delete S.f.fl_s;delete S.f.fl_sU;}
@@ -1004,14 +1007,19 @@ function splitFloors(){
   if(st){S.f.fl_s="0";S.f.fl_sU=u;}
   syncBuild();
 }
-const floorDefs=()=>floorKeys().map(k=>k==="fl_s"
-  ?F(k,"Built-up area: Stilt floor","number",{req:1,im:"decimal",area:1,ph:"0",check:v=>vNum("Stilt floor area",0,100000000)(v),hint:"May be 0."})
-  :F(k,"Built-up area: "+(+k.slice(3)?"Floor "+k.slice(3):"Ground floor"),"number",{req:1,im:"decimal",area:1,ph:"0",check:vArea("Built up area",k)}));
+/* Floor numbers: with a stilt floor, the stilt is Floor 1, then Floor 2, 3, ...; without one, the ground floor is Floor 1.
+   Every floor added with + has its own Delete button. */
+const floorNo=j=>j+(S.f.stilt==="Yes"?2:1);
+const floorDefs=()=>floorKeys().map(k=>{
+  if(k==="fl_s")return F(k,"Built-up area: Floor 1 (Stilt floor)","number",{req:1,wide:1,im:"decimal",area:1,ph:"0",check:v=>vNum("Stilt floor area",0,100000000)(v),hint:"May be 0."});
+  const j=+k.slice(3);
+  return F(k,"Built-up area: Floor "+floorNo(j)+(j||S.f.stilt==="Yes"?"":" (Ground floor)"),"number",{req:1,wide:1,im:"decimal",area:1,ph:"0",check:vArea("Built up area",k),
+    addon:j>=minFloors()?`<button type="button" class="btn sm fdel" data-act="delFloor" data-j="${j}" title="Delete Floor ${floorNo(j)}" aria-label="Delete Floor ${floorNo(j)}">✕ Delete</button>`:""});});
 const areaTotalText=()=>S.f.area?`${fmtA(+S.f.area)} m² (= ${fmtA(+S.f.area*SQFT)} sq ft)`:"";
 const vPast=label=>v=>!/^\d{4}-\d{2}-\d{2}$/.test(v)?"Enter a valid date.":v>todayISO()?`${label} can't be in the future.`:v<"1900-01-01"?"Enter a valid date.":null;
 const CLAUSE43="<b>Self-declaration (KERC Conditions of Supply, Clause 43.00):</b> I declare that the building is constructed as per the Sanction Plan, and that the number of floors and the floor-wise built-up areas given above are correct. I understand that if any discrepancy is found during inspection, my application will be rejected or my connection disconnected at any stage, even after the supply has been sanctioned, under Clause 43.00 of the KERC Conditions of Supply.";
 const buildingDefs=()=>{syncBuild();return [
- F("stilt","Stilt Floor Available","select",{req:1,options:["Yes","No"],hint:"Yes adds a Stilt floor row."}),
+ F("stilt","Stilt Floor Available","select",{req:1,options:["Yes","No"],hint:"Yes: the stilt floor is Floor 1, then Floor 2, 3 and so on. No: the ground floor is Floor 1."}),
  ...floorDefs(),
  F("floors","Total No of Floors <small class=\"lblsub\">(Including Stilt floor)</small>","ro",{value:()=>S.f.floors||"",hint:"Counted from the floor rows."}),
  F("area","Total built up area","ro",{value:areaTotalText,ph:"Sum of the floor rows",check:()=>builtVsSite(),hint:()=>"Sum of the floor rows."+builtCapHint()}),
@@ -1022,7 +1030,7 @@ const buildingDefs=()=>{syncBuild();return [
  F("clause43",CLAUSE43,"check",{req:1,reqMsg:"Tick the self-declaration to continue."})];};
 function rBuilding(){const d=buildingDefs(),isFl=x=>/^fl_/.test(x.k),san=x=>/^san/.test(x.k);
   return grid(d.filter(x=>x.k==="stilt"))+`<div class="floors" data-field="floorRows"><span class="flabel">Built up area of each floor</span>${grid(d.filter(isFl))}
-    <div class="floorbtns"><button type="button" class="addph" data-act="addFloor" title="Add built-up area for another floor" aria-label="Add built-up area for another floor" ${nFloors()>=MAX_FLOORS?"disabled":""}>+</button><span class="floorhint">Add built-up area for another floor</span>${nFloors()>1?`<button type="button" class="btn sm" data-act="delFloor">× Remove last floor</button>`:""}</div></div>`
+    <div class="floorbtns"><button type="button" class="addph" data-act="addFloor" title="Add built-up area for another floor" aria-label="Add built-up area for another floor" ${nFloors()>=MAX_FLOORS?"disabled":""}>+</button><span class="floorhint">Add built-up area for another floor</span></div></div>`
     +grid(d.filter(x=>["floors","area","siteArea"].includes(x.k)))
     +`<h3 class="subh"><span>📐</span>Sanction Plan details</h3>${grid(d.filter(san))}<div class="panel decl" style="margin-top:14px">${grid(d.filter(x=>x.k==="clause43"))}</div>`;}
 const updBuild=()=>{syncBuild();const f=$("#f_floors"),a=$("#f_area");if(f)f.value=S.f.floors;if(a){a.value=areaTotalText();const h=a.closest(".field").querySelector(".hint");if(h)h.textContent="Sum of the floor rows."+builtCapHint();}};
@@ -1687,7 +1695,10 @@ const A={
   addPhone(){S.xpn=(S.xpn||0)+1;save();renderSec(S.step);document.getElementById("f_xphone"+(S.xpn-1))?.focus();},
   delPhone(el){const j=+el.dataset.j,n=S.xpn||0;for(let x=j;x<n-1;x++)S.f["xphone"+x]=S.f["xphone"+(x+1)];delete S.f["xphone"+(n-1)];S.xpn=n-1;save();renderSec(S.step);},
   addFloor(){if(nFloors()>=MAX_FLOORS)return;S.f.nfl=String(nFloors()+1);after(SEC_MISC);document.getElementById("f_fl_"+(nFloors()-1))?.focus();},
-  delFloor(){const n=nFloors();if(n<2)return;delete S.f["fl_"+(n-1)];delete S.f["fl_"+(n-1)+"U"];S.f.nfl=String(n-1);after(SEC_MISC);},
+  delFloor(b){const n=nFloors(),j=b&&b.dataset&&b.dataset.j!==undefined?+b.dataset.j:n-1;if(n<=minFloors()||j<minFloors()||j>=n)return;
+    for(let i=j;i<n-1;i++)["","U"].forEach(u=>{const v=S.f["fl_"+(i+1)+u];if(v===undefined)delete S.f["fl_"+i+u];else S.f["fl_"+i+u]=v;});
+    delete S.f["fl_"+(n-1)];delete S.f["fl_"+(n-1)+"U"];S.f.nfl=String(n-1);after(SEC_MISC);
+    (document.getElementById("f_fl_"+Math.min(j,n-2))||document.querySelector('[data-act="addFloor"]'))?.focus();},
   tgl(el){const o=UI.open||(UI.open={}),v=el.dataset.v;o[v]=!o[v];renderSec(S.step);document.querySelector(`.collh[data-v="${v}"]`)?.focus({preventScroll:true});},
   addConn(){S.conns.push({type:"",load:"",phase:"",volt:"",count:""});after(SEC_LOC);renderSec(SEC_MISC);},
   delConn(el){const i=+el.dataset.i;S.conns.splice(i,1);if(S.primary>=S.conns.length)S.primary=0;else if(S.primary>i)S.primary--;after(SEC_LOC);renderSec(SEC_MISC);},
@@ -1938,6 +1949,8 @@ main.addEventListener("change",e=>{const t=e.target,sec=t.closest("section"),i=s
     if(m){delete files[k];renderSec(i);showErrors(i,[[k,m]]);return;}files[k]=f;return renderSec(i);}
   if(k==="lat"||k==="lng"){geofence();save();renderSec(SEC_MISC);return renderSec(i);}
   if(t.type==="checkbox")S.f[k]=t.checked;else if(t.tagName==="SELECT"||t.type==="radio")S.f[k]=t.value;else return;
+  /* Stilt Floor Yes: only Floor 1 (stilt) unless floors above already have areas; No: at least Floor 1 (ground) */
+  if(k==="stilt"){if(t.value==="Yes"){if(!Array.from({length:nFloors()},(_,j)=>S.f["fl_"+j]).some(v=>v!==undefined&&v!=="")){clearFloors();S.f.nfl="0";}}else if(!(parseInt(S.f.nfl)>0))S.f.nfl="1";}
   if(k==="c_same"&&t.checked){S.f.c_country="India";S.f.c_state="Karnataka";["pin","district","taluk","city","a1","a2","pinAuto"].forEach(x=>S.f["c_"+x]=S.f["s_"+x]||"");}
   /* changing the contact country or state clears the fields that depend on it */
   if(k==="c_country"){S.f.c_state=t.value==="India"?"Karnataka":"";["pin","district","taluk","city","pinAuto"].forEach(x=>S.f["c_"+x]="");}
