@@ -646,7 +646,8 @@ function normalize(){
   if(isA()&&S.term==="Temporary")S.term="Permanent"; /* JVS is never Temporary */
   if(S.appType==="HT"){S.f.phase="Three Phase";if(S.f.volt&&!HT_VOLTS.includes(S.f.volt))delete S.f.volt;}
   syncLoadIn();splitFloors();fixPsr();
-  if(S.f.phoneAuto===undefined&&S.f.phone)S.f.phoneAuto=S.tempDetails&&S.f.phone===S.tempDetails["Phone Number"]?"temp":S.ekyc&&S.f.phone===S.ekyc.mobile?"ekyc":"";
+  if(S.f.phoneAuto==="ekyc")S.f.phoneAuto=""; /* eKYC fills only the name: a phone from an older draft stays, but can be changed */
+  if(S.f.phoneAuto===undefined&&S.f.phone)S.f.phoneAuto=S.tempDetails&&S.f.phone===S.tempDetails["Phone Number"]?"temp":"";
 }
 /* ---------- Helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -744,15 +745,15 @@ function tempRecord(id){
     :[{type:"Domestic - LT1",load:"5",phase:"Single Phase",volt:"230 V",count:"1"},{type:"Domestic - LT1",load:"5",phase:"Single Phase",volt:"230 V",count:"7"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"2"}]};
 }
 /* Fetched details can all be changed. Only the Applicant Name (always from eKYC) and the Phone Number are frozen,
-   the phone whenever it was filled in automatically from eKYC or from the Temporary Account (S.f.phoneAuto). */
+   the phone when it was filled in from the Temporary Account (S.f.phoneAuto). eKYC gives only the name. */
 const phoneFrozen=()=>!!(S.f.phoneAuto&&S.f.phone);
 const tempLocked=k=>k==="phone"&&phoneFrozen();
-const lockWith=k=>`<span class="lockb" title="Filled in automatically">🔒 from ${S.f.phoneAuto==="temp"?"temporary account":"Aadhaar eKYC"}</span>`;
+const lockWith=k=>`<span class="lockb" title="Filled in automatically">🔒 from temporary account</span>`;
 /* Remove everything that was filled from a Temporary Account */
 function clearTempData(){
   if(S.tempDetails&&S.tempKeys){S.tempKeys.forEach(k=>{if(k!=="conns"&&k!=="applicantName")delete S.f[k];});
     if(S.tempKeys.includes("conns"))S.conns=[{type:"",load:"",phase:"",volt:"",count:""}];
-    S.f.phone=(S.ekyc&&S.ekyc.mobile)||"";S.f.phoneAuto=S.f.phone?"ekyc":"";S.f.phType="Mobile";clearFloors();delete S.f.loadIn;delete S.f.loadU;S.f.c_country="India";S.f.c_state="Karnataka";S.f.geoAuto=false;S.f.geoMsg="";}
+    delete S.f.phone;S.f.phoneAuto="";S.f.phType="Mobile";clearFloors();delete S.f.loadIn;delete S.f.loadU;S.f.c_country="India";S.f.c_state="Karnataka";S.f.geoAuto=false;S.f.geoMsg="";}
   S.tempKeys=null;S.tempDetails=null;S.tempEdit=[];
 }
 /* (i) button beside a label; the text opens below it */
@@ -1096,7 +1097,7 @@ const personDefs=()=>{const B=S.holder==="Business";return[
  F("email","Email ID","email",{req:1,max:100,ph:"name@example.com",check:vEmail,verify:"email"}),
  F("phType","Phone Type","select",{options:["Mobile","LandLine"],dis:phoneFrozen}),
  F("phone","Phone Number","tel",{req:1,im:"tel",max:12,verify:"phone",addon:()=>multiPhones()?`<button type="button" class="addph" data-act="addPhone" title="Add another phone number" aria-label="Add another phone number">+</button>`:"",ph:()=>S.f.phType==="LandLine"?"08012345678":"9876543210",check:v=>vPhone(S.f.phType)(v),
-   hint:()=>phoneFrozen()?(S.f.phoneAuto==="temp"?"From Temporary Account "+(S.tempDetails?S.tempDetails["Account Id"]:""):"From Aadhaar eKYC")+". It can't be changed.":""}),
+   hint:()=>phoneFrozen()?"From Temporary Account "+(S.tempDetails?S.tempDetails["Account Id"]:"")+". It can't be changed.":""}),
  ...xPhoneDefs(),
  F("idType","ID Type","select",{req:1,options:ID_TYPES,info:"Choose the identity document you will upload as Identity Proof in Document Upload. The ID Number must match that document. Aadhaar is not listed, because it is already verified through eKYC."}),
  F("idNum","ID Number","text",{req:1,max:20,ph:()=>(ID_RULES[S.f.idType]||[])[2]||"",check:vIdNum}),
@@ -1568,7 +1569,7 @@ async function fillDemo(key){
   document.querySelectorAll(".demobar button").forEach(b=>b.disabled=true);
   try{
   const made=await Promise.all(DOCS.map(doc=>demoCache[doc.k]||(demoCache[doc.k]=demoFile(doc.name))));
-  S=fresh();S.ekyc={name:d.name,at:new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),mobile:"9876543210"};
+  S=fresh();S.ekyc={name:d.name,at:new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})};
   S.appType=d.appType;S.holder=d.holder;S.term="Permanent";S.tempSkipped=true; /* demos skip the Temporary Account Id */
   Object.assign(S.f,DEMO_BASE,{applicantName:d.name},d.f);
   if(d.conns){S.conns=d.conns.map(c=>({...c}));S.primary=0;}
@@ -1648,8 +1649,7 @@ const A={
     else if(S.f.authMode&&S.f.bioCaptured!==S.f.authMode)e.push(["bio","Capture before submitting."]);
     if(e.length)return showErrors(0,e);
     S.ekyc={name:"Demo Applicant",at:new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})};
-    /* Demo: Aadhaar-linked mobile returned by eKYC */
-    S.ekyc.mobile="9876543210";if(!S.f.phone){S.f.phone=S.ekyc.mobile;S.f.phType="Mobile";S.f.phoneAuto="ekyc";}
+    /* eKYC returns only the name; the applicant enters the phone number in Personal Details */
     S.f.applicantName=S.ekyc.name;delete S.f.aadhaar;delete S.f.otp;save();renderAll();},
   finfo(el){const k=el.dataset.k;UI.finfo=UI.finfo===k?"":k;renderSec(S.step);document.querySelector(`#sec-${S.step} .fibtn[data-k="${k}"]`)?.focus({preventScroll:true});},
   info(el){UI.info=UI.info===el.dataset.v?"":el.dataset.v;renderSec(1);document.querySelector(`#sec-1 .ibtn[data-v="${el.dataset.v}"]`)?.focus({preventScroll:true});},
