@@ -559,7 +559,7 @@ const DOCS=[
  {k:"idProof",name:"Identity Proof",req:1,what:"Photo copy of PAN Card / Driving License / Passport / Voter ID.",warn:"Upload Aadhaar in the Aadhaar Card row above."},
  {k:"ownProof",name:"Proof of Ownership",req:1,what:"Photo copy of the Sales deed, Khata certificate, Tax paid certificate."},
  {k:"geoPhoto",name:"Geo-Tagged Building/Site photo",req:1,what:"Full building photo along with LAT LONG.",cam:1},
- {k:"completion",name:"Completion-cum-Test Certificate",req:0,what:"Completion-cum test report.",
+ {k:"completion",name:"Completion-cum test report with wiring diagram",req:0,what:"Upload the completion-cum test report along with the wiring diagram.",
   info:"As per the CEA (Measures relating to Safety and Electric Supply) Regulations, 2023 (GoK notification), the owner can self-certify LT installations up to 150 kW (below 650 V) before the supply starts, or before it restarts after a shutdown of more than 6 months. Upload the completion-cum-test report with the wiring diagram."}];
 const MAX_BYTES=4*1024*1024;
 const TIERS=[
@@ -1069,7 +1069,7 @@ const m2Ok=()=>!checkDefs(misc2Defs()).length;
 function rLecMisc2(){const o=UI.open||(UI.open={});
   const part=(id,title,tag,body)=>`<div class="coll ${o[id]?"open":""}"><button type="button" class="collh" data-act="tgl" data-v="${id}" aria-expanded="${!!o[id]}" aria-controls="cb_${id}"><span>${title}</span>${tag}<span class="chev" aria-hidden="true">▾</span></button><div class="collb" id="cb_${id}" ${o[id]?"":"hidden"}>${body}</div></div>`;
   return `<p class="note" style="margin-top:0">Select a section to open it.</p>`
-    +part("lec","LEC Details",'<span class="tag">Optional</span>',`<p class="note" style="margin:0 0 6px">No LEC field is mandatory. What you enter is checked for format.</p>${grid(lecDefs())}`)
+    +part("lec","LEC Details","",`<p class="note" style="margin:0 0 6px">No LEC field is mandatory. What you enter is checked for format.</p>${grid(lecDefs())}`)
     +part("m2","Miscellaneous Details 2",`<span class="tag ${m2Ok()?"ok":"warn"}" id="m2tag">${m2Ok()?"✓ Done":"Required"}</span>`,grid(misc2Defs()));}
 /* Save & Next / Submit: a collapsed section with an error is opened */
 function openForErrors(errs){const o=UI.open||(UI.open={}),lk=lecDefs().map(d=>d.k),mk=misc2Defs().map(d=>d.k);let ch=false;
@@ -1120,7 +1120,7 @@ const personDefs=()=>{const B=S.holder==="Business";return[
 function rDocsNeeded(){
   return `<div class="panel need" style="margin-top:0"><h3>📂 Documents required</h3>
    <p class="note" style="margin:0 0 8px">Keep these ready before you start. Allowed types: JPG, PDF, BMP, TIF, GIF. Maximum total size: 4 MB.</p>
-   <ul class="needl">${DOCS.map(d=>`<li><b>${esc(d.name)}</b>${d.req?'<span class="req">*</span>':' <span class="hint">(optional)</span>'}<div class="hint">${esc(d.what)}</div></li>`).join("")}
+   <ul class="needl">${DOCS.map(d=>`<li><b>${esc(d.name)}</b>${d.req?'<span class="req">*</span>':""}<div class="hint">${esc(d.what)}</div></li>`).join("")}
     <li><b>Alternative of PTID</b> <span class="hint">(only for BBMP premises without a Property Tax ID)</span><div class="hint">Authorization by BBMP, other Govt. agency authorization, or registered sale deed.</div></li></ul>
    <div class="manual"><span aria-hidden="true">📘</span><a href="#" class="dlink" data-act="manual">Download User Manual / Guide (PDF)</a><span class="hint">Demo file</span></div></div>`;
 }
@@ -1332,7 +1332,7 @@ function rDocs(){
   <div class="meter"><span>Used ${(total/1048576).toFixed(2)} MB of 4 MB</span><div class="bar"><i style="width:${pct}%;${total>MAX_BYTES?"background:var(--err)":""}"></i></div></div>
   <div class="field" data-field="docs"><div class="rows docs"><div class="rhead"><span>Document</span><span>What to upload</span><span>File</span><span>Document Status</span></div>
   ${DOCS.map(d=>{const f=files[d.k];return `<div class="rrow" data-doc="${d.k}">
-    <div class="full"><b>${d.name}</b>${d.req?'<span class="req">*</span>':' <span class="hint">(optional)</span>'}${d.info?fibtn("doc_"+d.k):""}</div>
+    <div class="full"><b>${d.name}</b>${d.req?'<span class="req">*</span>':""}${d.info?fibtn("doc_"+d.k):""}</div>
     <div class="full hint" style="color:var(--ink2)">${d.what}${d.warn?`<br><b style="color:var(--acc-ink)">${d.warn}</b>`:""}${d.info?fipanel("doc_"+d.k,d.info):""}</div>
     <div><span class="btn sm filebtn">${f?"Change file":"Choose File"}<input type="file" data-doc="${d.k}" accept="${d.cam?"image/*,":""}${DOC_EXT.join(",")}" aria-label="Choose file for ${d.name}"></span></div>
     <div>${docErr[d.k]?`<span class="st bad">✕ ${esc(docErr[d.k])}</span>`:f?`<div class="dstat">${thumbBtn(d.k)}<div style="min-width:0"><span class="st ok">✓ ${esc(f.name)} (${(f.size/1024).toFixed(0)} KB)${d.k==="geoPhoto"&&S.f.geoPhotoState==="ok"?" · location read":""}</span>
@@ -1500,12 +1500,23 @@ function renderSec(i){
   const el=$("#sec-"+i); if(el) el.outerHTML=secHTML(i);
   if(k){const n=document.querySelector(`#sec-${i} [data-${ae.dataset.k?"k":"c"}="${k}"]${ii!==undefined?`[data-i="${ii}"]`:""}${ae.type==="radio"?`[value="${CSS.escape(ae.value)}"]`:""}`);if(n)n.focus({preventScroll:true});}
 }
+/* After submission the applicant gets an SMS and an email with the Request ID and a link to download the application.
+   SAMPLE: shown on screen here. Replace with the SMS and email services. */
+function rSentMsgs(a){
+  const nm=esc(a.name),link=`<a href="#" class="dlink" data-act="donePdf">Download your application (PDF)</a>`;
+  return `<div class="panel" style="margin-top:14px"><h3>📩 Sent to you</h3>
+   <div class="smsg" role="note"><div class="from">💬 SMS to ${esc(maskPhone(a.phone))} <span class="tbd">demo</span></div>
+     BESCOM: Dear ${nm}, your application for a New Connection has been submitted. Request ID: <b>${esc(a.no)}</b>. ${link}</div>
+   <div class="smsg" role="note" style="margin-bottom:0"><div class="from">✉ Email to ${esc(maskEmail(a.email))} <span class="tbd">demo</span></div>
+     <b>Subject: New Connection application submitted – Request ID ${esc(a.no)}</b><br>
+     Dear ${nm},<br>Your application for a New Connection (${esc(a.path)}) was submitted on ${esc(a.at)}.<br>
+     Request ID: <b>${esc(a.no)}</b>. Quote it when you contact BESCOM or the Section Office${a.so?" ("+esc(a.so)+")":""}.<br>${link}</div></div>`;}
 function renderDone(){
   const a=S.submitted;
   $(".layout").innerHTML=`<div style="grid-column:1/-1;max-width:640px;margin:20px auto;width:100%;padding:0 12px"><div class="done-card" role="status">
-   <div class="big" aria-hidden="true">✓</div><h2 style="margin:0">Application submitted</h2><p class="note">Keep your application number for tracking.</p>
-   <dl class="kv"><dt>Application No</dt><dd>${a.no}</dd><dt>Submitted</dt><dd>${a.at}</dd><dt>Connection</dt><dd>${esc(a.path)}</dd><dt>Applicant</dt><dd>${esc(a.name)}</dd>${a.so?`<dt>Section Office</dt><dd>${esc(a.so)}</dd><dt>Sub Division</dt><dd>${esc(a.sd)}</dd>`:""}</dl>
-   <div style="text-align:left">${rEstimate(true)}</div>
+   <div class="big" aria-hidden="true">✓</div><h2 style="margin:0">Application submitted</h2><p class="note">Keep your Request ID for tracking. It has been sent to your phone and email with a link to download the application.</p>
+   <dl class="kv"><dt>Request ID</dt><dd>${a.no}</dd><dt>Submitted</dt><dd>${a.at}</dd><dt>Connection</dt><dd>${esc(a.path)}</dd><dt>Applicant</dt><dd>${esc(a.name)}</dd>${a.so?`<dt>Section Office</dt><dd>${esc(a.so)}</dd><dt>Sub Division</dt><dd>${esc(a.sd)}</dd>`:""}</dl>
+   <div style="text-align:left">${rSentMsgs(a)}${rEstimate(true)}</div>
    <div class="sf" style="justify-content:center"><button class="btn" data-act="donePdf">⬇ Download application (PDF)</button><button class="btn" onclick="window.print()">Print</button><button class="btn pri" data-act="startOver">Start a new application</button></div></div></div>`;
 }
 
@@ -1749,7 +1760,7 @@ function goTo(i){i=Math.max(0,Math.min(SECS.length-1,i));while(hiddenStep(i))i++
   $("#h-"+S.step)?.focus({preventScroll:true});}
 /* The application as a PDF: a preview before submitting, or the submitted copy */
 function downloadAppPdf(done){const a=S.submitted,items=[];
-  items.push(done?"Application No: "+a.no+"   Submitted: "+a.at:"PREVIEW - not yet submitted. Generated "+new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})+".");
+  items.push(done?"Request ID: "+a.no+"   Submitted: "+a.at:"PREVIEW - not yet submitted. Generated "+new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})+".");
   reviewCards().forEach(([i,rows])=>{items.push({h:STEP_NAMES[i]});rows.forEach(r=>items.push(r));if(!rows.length)items.push(["","Nothing entered."]);});
   const e=estimate();if(e){items.push({h:"Estimated charges (sample rates)"});e.rows.forEach(r=>items.push([r[0],inr(r[1])]));items.push(["Total Amount",inr(e.total)]);}
   if(!done)items.push({h:"Declaration"},...DECL_TEXT.map((t,i)=>(i+1)+". "+t));
@@ -1791,7 +1802,7 @@ function submit(){
   finalOtp(document.querySelector('[data-act="submit"]'));
 }
 function doSubmit(){
-  S.submitted={no:"NC/"+new Date().getFullYear()+"/"+String(Math.floor(Math.random()*1e6)).padStart(6,"0"),at:new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),
+  S.submitted={phone:S.f.phone,email:S.f.email,no:"NC/"+new Date().getFullYear()+"/"+String(Math.floor(Math.random()*1e6)).padStart(6,"0"),at:new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),
     path:[typeLabel(),S.term,S.holder].join(" · "),name:S.holder==="Business"?S.f.company:S.f.applicantName,
     so:`${S.f.section} · ${soNo(S.f.section)}`,sd:`${S.f.subdiv} · ${divisionOf(S.f.subdiv)}`};
   save();window.scrollTo(0,0);renderDone();
