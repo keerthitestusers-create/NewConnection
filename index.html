@@ -71,6 +71,7 @@ section.done .sh .num{background:linear-gradient(135deg,#19b37f,#12805c);color:#
 .sb>.grid:first-child,.sb>.field:first-child,.sb>.note:first-child,.sb>.svc:first-child,.sb>.okbox:first-child,.sb>.tabs:first-child{margin-top:0}
 .sf{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--ink2);margin:12px 0 0}
+.note,.sb p,.sb li,.check>span,.field>.hint,.finfo,.copt span{text-align:justify}
 .lockmsg{padding:0 18px 14px 58px;font-size:13px;color:var(--ink3);margin:-6px 0 0}
 
 /* Fields */
@@ -83,6 +84,14 @@ section.done .sh .num{background:linear-gradient(135deg,#19b37f,#12805c);color:#
 .frow .field.sz-xl :is(input[type=text],input[type=email]){width:560px}
 .frow .field[data-field] :is(input,select){max-width:100%}
 .frow .field.sz-l input[type=email]{width:300px}
+/* Desktop: fields grow to share out the empty space in each row (their fitted width is the starting size) */
+@media (min-width:861px){
+  .frow>.field{flex:1 1 auto}
+  .frow>.field>:is(input,select,textarea):not([type=checkbox]):not([type=radio]),.frow>.field>.lrow+:is(input,select){min-width:100%;max-width:none!important}
+  .frow>.field .vline{flex-wrap:nowrap}.frow>.field .vline>:is(input,select){min-width:0;flex:1 1 auto;max-width:none!important}.frow>.field .vline>.vrow{flex:none}
+  .frow>.field .vline>.phrow{flex:1 1 auto;display:flex}.frow>.field .phrow>input{flex:1 1 calc(10ch + 32px)!important;width:auto!important;max-width:none!important}
+  .frow>.field .uwrap{max-width:none!important}.frow>.field .uwrap>.ubox{flex-grow:1!important}.frow>.field .ubox>input{width:0!important;min-width:100%}.floors .phrow .uwrap{flex-grow:1!important}
+}
 .field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .field.wide{grid-column:1/-1}
 .field>label,.flabel{font-size:13.5px;font-weight:600;color:var(--ink)}
@@ -490,7 +499,6 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
   .draft{margin-left:0}
   .sf .btn.pri[data-act=submit]{width:100%}
   .uwrap{flex-wrap:wrap;row-gap:4px}.uwrap:has(>.conv)::after{content:"";flex-basis:100%;order:1}.uwrap>.conv{order:2}
-  .upl.upl-other{display:none}
   .grid{grid-template-columns:1fr}
   /* Phones and narrow windows: one field per line, OTP under its box (rows are for the desktop view only) */
   .frow{flex-direction:column;align-items:stretch;gap:14px}.frow>.field{flex:none;width:100%}
@@ -971,9 +979,9 @@ const premiseDefs=()=>[
  F("ptid","Property Tax ID (SAS Application No.)","text",{req:1,max:30,check:vCode("Property Tax ID",5,30),show:()=>isBBMP()&&!S.f.noPtid}),
  F("noPtid","I do not have PTID","check",{show:isBBMP}),
  F("ptidAlt","Alternatives of PTID of BBMP","select",{req:1,options:["Authorization by BBMP (for Street Vendors. Etc.)","Any other Govt.Agency authorization","Registered Sale Deed Number and Date proving Ownership","Others"],wide:1,show:()=>isBBMP()&&S.f.noPtid}),
- F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid}),
- /* Ownership disclaimer: both forms; mandatory when the alternative-of-PTID document is needed */
- F("ownDisclaimer","<b>Ownership Disclaimer:</b> I understand that the sanction of power supply does not confer or validate legal title or ownership of the property, as per the KERC Conditions of Supply. I shall keep BESCOM protected against any civil litigation or claim arising out of any dispute over the ownership or title of the property.","check",{req:1,reqMsg:"Tick the box to accept the Ownership Disclaimer.",show:()=>isBBMP()&&S.f.noPtid})];
+ F("ptidDoc","Upload document (Alternatives of PTID of BBMP)","file",{req:1,show:()=>isBBMP()&&S.f.noPtid})];
+/* Ownership disclaimer: both forms, every application; accepted below the Declaration in Review & Submit */
+const OWN_DISCLAIMER="<b>Ownership Disclaimer:</b> I understand that the sanction of power supply does not confer or validate legal title or ownership of the property, as per the KERC Conditions of Supply. I shall keep BESCOM protected against any civil litigation or claim arising out of any dispute over the ownership or title of the property.";
 /* Sub Division is fetched from Latitude/Longitude (read-only) and fills the Division.
    Only when the point is outside the mapped area can the applicant choose it. */
 /* Manual choice only inside BESCOM's area but away from the mapped reference points */
@@ -1011,7 +1019,7 @@ const miscDefs=()=>[
 /* Desktop rows of Miscellaneous Details 1.
    JVS: Power Supply Required For · Type of Billing. Other: Power Supply Required For · Nature of Business, then Type of Billing. */
 function miscRows(){const d=miscDefs().map(x=>x.k==="psr"||x.k==="billing"||x.k==="nature"?{...x,wide:0}:x);
-  if(isA())return brBefore(d,["pan","premise","locality","nature","loadIn","loadKw"]);
+  if(isA()){const aeh=d.filter(x=>x.k==="aeh");return brBefore([...d.filter(x=>x.k!=="aeh"),...aeh],["billing","pan","premise","locality","nature","loadIn","loadKw","aeh"]);}
   const nat=d.find(x=>x.k==="nature"),rest=d.filter(x=>x!==nat),i=rest.findIndex(x=>x.k==="psr");
   return brBefore([...rest.slice(0,i+1),nat,...rest.slice(i+1)],["billing","pan","premise","locality","loadIn"]);}
 const voltFor=ph=>ph==="Three Phase"?"440 V":ph==="Single Phase"?"230 V":"";
@@ -1067,15 +1075,18 @@ const floorDefs=()=>floorKeys().map(k=>{
 const areaTotalText=()=>S.f.area?`${fmtA(+S.f.area)} m² (= ${fmtA(+S.f.area*SQFT)} sq ft)`:"";
 const vPast=label=>v=>!/^\d{4}-\d{2}-\d{2}$/.test(v)?"Enter a valid date.":v>todayISO()?`${label} can't be in the future.`:v<"1900-01-01"?"Enter a valid date.":null;
 const CLAUSE43="<b>Self-declaration (KERC Conditions of Supply, Clause 43.00):</b> I declare that the building is constructed as per the Sanction Plan, and that the number of floors and the floor-wise built-up areas given above are correct. I understand that if any discrepancy is found during inspection, my application will be rejected or my connection disconnected at any stage, even after the supply has been sanctioned, under Clause 43.00 of the KERC Conditions of Supply.";
+/* Sanction Plan details are mandatory only when the Area of Site is more than 1200 sq ft */
+const SAN_SQFT=1200, sanReq=()=>m2Of("siteArea")*SQFT>SAN_SQFT+1e-6;
+const updSanReq=()=>{const on=sanReq();["sanNo","sanDate","sanAuth"].forEach(k=>{const l=document.querySelector(`label[for="f_${k}"]`);if(!l)return;const r=l.querySelector(".req");if(on&&!r)l.insertAdjacentHTML("beforeend",'<span class="req">*</span>');if(!on&&r){r.remove();const f=l.closest(".field");if(f&&!(S.f[k]||"").trim()){f.classList.remove("bad");const e=f.querySelector(".err");if(e)e.textContent="";}}});};
 const buildingDefs=()=>{syncBuild();return [
  F("stilt","Stilt Floor Available","select",{req:1,options:["Yes","No"],hint:"Yes: the stilt floor is Floor 1, then Floor 2, 3 and so on. No: the ground floor is Floor 1."}),
  ...floorDefs(),
  F("floors","Total No of Floors <small class=\"lblsub\">(Including Stilt floor)</small>","ro",{value:()=>S.f.floors||"",hint:"Counted from the floor rows."}),
  F("area","Total built up area","ro",{value:areaTotalText,ph:"Sum of the floor rows",check:()=>builtVsSite(),hint:()=>"Sum of the floor rows."+builtCapHint()}),
  siteAreaDef(),
- F("sanNo","Sanction Plan Number","text",{req:1,max:30,check:vCode("Sanction Plan Number",3,30)}),
- F("sanDate","Sanction Plan Date","date",{req:1,check:vPast("Sanction Plan Date")}),
- F("sanAuth","Sanctioning Authority","text",{req:1,max:100,ph:"BBMP, BDA, BMRDA, Gram Panchayat",check:vCompany(100)}),
+ F("sanNo","Sanction Plan Number","text",{req:sanReq,max:30,check:vCode("Sanction Plan Number",3,30)}),
+ F("sanDate","Sanction Plan Date","date",{req:sanReq,check:vPast("Sanction Plan Date")}),
+ F("sanAuth","Sanctioning Authority","text",{req:sanReq,max:100,ph:"BBMP, BDA, BMRDA, Gram Panchayat",check:vCompany(100)}),
  F("clause43",CLAUSE43,"check",{req:1,reqMsg:"Tick the self-declaration to continue."})];};
 function rBuilding(){const d=buildingDefs(),isFl=x=>/^fl_/.test(x.k),san=x=>/^san/.test(x.k);
   return grid(d.filter(x=>x.k==="stilt"))+`<div class="floors" data-field="floorRows"><span class="flabel">Built up area of each floor</span>${grid(d.filter(isFl))}
@@ -1299,11 +1310,10 @@ function rLocation(part){
   /* Find the location: search (OpenStreetMap Nominatim, Karnataka only), current location, or the map.
      The geo-tagged photo is uploaded in Document Upload; its location is read from it if present. */
   const geo=`<div class="panel geo" data-field="geoPhoto" style="margin-top:0">
-    <p class="note" style="margin:0 0 10px">Search for the place, use your current location, or choose it on the map. Latitude and Longitude are filled in, and the Sub Division and Section Office are found from them. If the Geo-Tagged Building/Site photo uploaded in Document Upload has a location, it is read from the photo.</p>
-    <div class="locbar"><div class="lsearch"><input type="search" id="f_locq" data-q="locq" maxlength="120" placeholder="Search a place in Karnataka" aria-label="Search for the connection location" value="${esc(UI.locq||"")}"><button type="button" class="btn" data-act="locSearch">🔍 Search</button></div>
-      <button type="button" class="btn" data-act="geo">⌖ Use my current location</button><button type="button" class="btn" data-act="mapPick">📍 Choose on map</button></div>
+    <p class="note" style="margin:0 0 10px">Use your current location, or search for the place and choose it on the map. Latitude and Longitude are filled in, and the Sub Division and Section Office are found from them. If the Geo-Tagged Building/Site photo uploaded in Document Upload has a location, it is read from the photo.</p>
+    <div class="locbar"><button type="button" class="btn" data-act="geo">⌖ Use my current location</button><button type="button" class="btn" data-act="mapPick">📍 Search/Choose on map</button></div>
     ${UI.locMsg?`<div class="lmsg" role="status">${UI.locMsg}</div>`:""}${resList(UI.locRes,"locPick")}
-    ${gp?`<div class="st ${st==="ok"?"ok":st==="nogps"?"bad":""}" style="margin-top:8px">${st==="ok"?"✓ Location read from the geo-tagged photo":st==="nogps"?"⚠ No location found in the geo-tagged photo":"Geo-tagged photo:"} ${esc(gp.name)}${st==="nogps"?". Search, use your current location or choose on the map.":""} <button class="btn sm view" data-act="viewDoc" data-k="geoPhoto">👁 View</button></div>`:""}
+    ${gp?`<div class="st ${st==="ok"?"ok":st==="nogps"?"bad":""}" style="margin-top:8px">${st==="ok"?"✓ Location read from the geo-tagged photo":st==="nogps"?"⚠ No location found in the geo-tagged photo":"Geo-tagged photo:"} ${esc(gp.name)}${st==="nogps"?". Use your current location, or search/choose on the map.":""} <button class="btn sm view" data-act="viewDoc" data-k="geoPhoto">👁 View</button></div>`:""}
     <div class="err"></div></div>`;
   const so=S.f.section?`<div class="so" role="note"><div class="of">For verification with your Section Office</div>
     <dl class="kv"><dt>Section Office</dt><dd>${esc(S.f.section)}</dd><dt>SO No.</dt><dd>${esc(soNo(S.f.section))} <span class="tbd">sample</span></dd><dt>Sub Division</dt><dd>${esc(S.f.subdiv)}</dd><dt>Division</dt><dd>${esc(divisionOf(S.f.subdiv))}</dd></dl>
@@ -1390,10 +1400,6 @@ function rDocs(){
     <div>${docErr[d.k]?`<span class="st bad">✕ ${esc(docErr[d.k])}</span>`:f?`<div class="dstat">${thumbBtn(d.k)}<div style="min-width:0"><span class="st ok">✓ ${esc(f.name)} (${(f.size/1024).toFixed(0)} KB)${d.k==="geoPhoto"&&S.f.geoPhotoState==="ok"?" · location read":""}</span>
       <div class="dacts"><button class="btn sm view" data-act="viewDoc" data-k="${d.k}">👁 View</button><button class="btn sm ghost" data-act="delDoc" data-k="${d.k}">Remove</button></div></div></div>`:`<span class="st">Not uploaded</span>`}</div></div>`;}).join("")}
   </div><div class="err"></div></div>
-  ${(()=>{const up=Object.keys(files).filter(k=>files[k]);if(!up.length)return "";
-    return `<div class="upl${isA()?"":" upl-other"}"><h4 class="minih">Uploaded documents (${up.length})</h4><ul class="ulist">${up.map(k=>`<li>${thumbBtn(k)}
-      <div style="min-width:0"><b>${esc(docName(k))}</b><div class="hint">${esc(files[k].name)} · ${(files[k].size/1024).toFixed(0)} KB</div></div>
-      <span class="dacts ul-acts"><button class="btn sm view" data-act="viewDoc" data-k="${k}">👁 View</button><button class="btn sm ghost" data-act="delDoc" data-k="${k}" aria-label="Remove ${esc(docName(k))}">Remove</button></span></li>`).join("")}</ul></div>`;})()}
 `;
 }
 /* Declaration: must be accepted before Submit */
@@ -1401,7 +1407,9 @@ const DECL_TEXT=["I/We hereby declare that all the details furnished in this app
   "I/We acknowledge that if, on inspection or at any later time, the installation or any of the details are found to be not in accordance with the details given in this application, BESCOM may reject the application and/or disconnect the power supply without further notice, and I/we shall be liable for the consequences as per the applicable regulations."];
 function rDeclaration(){
   return `<div class="field wide decl1" data-field="declare"><label class="check"><input type="checkbox" id="f_declare" data-k="declare" ${S.f.declare?"checked":""}>
-   <span>I/We have read and agree to the <a href="#" class="dlink" data-act="declPdf">Declaration</a> <span class="hint">(PDF)</span>.<span class="req">*</span></span></label><div class="err"></div></div>`;
+   <span>I/We have read and agree to the <a href="#" class="dlink" data-act="declPdf">Declaration</a> <span class="hint">(PDF)</span>.<span class="req">*</span></span></label><div class="err"></div></div>
+  <div class="field wide decl1" data-field="ownDisclaimer"><label class="check"><input type="checkbox" id="f_ownDisclaimer" data-k="ownDisclaimer" ${S.f.ownDisclaimer?"checked":""}>
+   <span>${OWN_DISCLAIMER}<span class="req">*</span></span></label><div class="err"></div></div>`;
 }
 /* ---------- Review & Submit ---------- */
 const plain=h=>String(h).replace(/<[^>]*>/g,"").replace(/\*$/,"").trim();
@@ -1446,7 +1454,7 @@ const SECS=[
  {r:rLecMisc2,v:()=>[...checkDefs(lecDefs()),...checkDefs(misc2Defs())],sum:()=>S.f.lecName||"LEC not provided"},
  {defs:misc2Defs,sum:()=>""}, /* shown inside step 6 */
  {r:rDocs,v:vDocs,sum:()=>`${DOCS.filter(d=>files[d.k]).length} of ${DOCS.length} uploaded`},
- {r:rReview,v:()=>S.f.declare?[]:[["declare","Tick the box to agree to the Declaration before submitting."]],sum:()=>S.f.declare?"Declaration accepted":""}];
+ {r:rReview,v:()=>[...(S.f.declare?[]:[["declare","Tick the box to agree to the Declaration before submitting."]]),...(S.f.ownDisclaimer?[]:[["ownDisclaimer","Tick the box to accept the Ownership Disclaimer."]])],sum:()=>S.f.declare&&S.f.ownDisclaimer?"Declaration accepted":""}];
 
 function vTerm(){const e=[];
   if(isA()||isMSB()){if(!S.tempDetails&&!S.tempSkipped)e.push(["tempId","Enter a Temporary Account Id and select Get Details, or select Skip."]);return e;}
@@ -1520,6 +1528,7 @@ function secHTML(i){
      <div class="banner err" role="alert" hidden></div>
      <div class="sf wiz"><span class="savemsg" id="saveMsg" role="status" aria-live="polite"></span>
        ${i>0?`<button class="btn back" data-act="back">← Back</button>`:""}
+       <button class="btn" data-act="saveDraft">💾 Save Draft</button>
        ${last?`<button class="btn pri big" data-act="submit">Submit</button>`:`<button class="btn pri big" data-act="next">Save &amp; Next →</button>`}</div></div>
   </section>`;
 }
@@ -1799,7 +1808,7 @@ const A={
   appPdf(){downloadAppPdf(false);},
   donePdf(){downloadAppPdf(true);},
   /* Save keeps the application as a draft in this browser so it can be finished later */
-  saveDraft(){save();const m=$("#saveMsg");const t=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  saveDraft(){save();const m=document.querySelector("#sec-"+S.step+" .savemsg");const t=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
     const nf=Object.keys(files).length;
     if(m)m.innerHTML=`✓ Saved at ${t}. You can close this page and finish later.`+(nf?` <span class="hint">Uploaded documents are not kept in the draft; attach them again when you return.</span>`:"");},
   startOver(){if(!confirm("Clear this application and start over?"))return;localStorage.removeItem(DRAFT_KEY);location.reload();}
@@ -1995,6 +2004,7 @@ main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   if(k==="lat"||k==="lng"){const h=t.closest(".field").querySelector(".hint");if(h)h.textContent=coordHint(k);}
   const cv=document.getElementById("conv_"+k);if(cv)cv.textContent=convText(cv.dataset.conv,t.value);
   if(/^fl_/.test(k))updBuild();
+  if(k==="siteArea")updSanReq();
   if(k==="s_pin"&&/^\d{6}$/.test(t.value)&&!BESCOM_PINS.includes(t.value.slice(0,3))){save();return showErrors(+t.closest("section").dataset.i,[[k,"This pincode is outside BESCOM's service area."]]);}
   if((k==="s_pin"||k==="c_pin"&&cKA())&&pinLookup(k.slice(0,2))){save();const sec=t.closest("section");return renderSec(+sec.dataset.i);}
   save();});
