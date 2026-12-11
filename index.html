@@ -1824,7 +1824,7 @@ function downloadAppPdf(done){const a=S.submitted,items=[];
   items.push(done?"Request ID: "+a.no+"   Submitted: "+a.at:"PREVIEW - not yet submitted. Generated "+new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})+".");
   reviewCards().forEach(([i,rows])=>{items.push({h:STEP_NAMES[i]});rows.forEach(r=>items.push(r));if(!rows.length)items.push(["","Nothing entered."]);});
   const e=estimate();if(e){items.push({h:"Estimated charges (sample rates)"});e.rows.forEach(r=>items.push([r[0],inr(r[1])]));items.push(["Total Amount",inr(e.total)]);}
-  if(!done)items.push({h:"Declaration"},...DECL_TEXT.map((t,i)=>(i+1)+". "+t));
+  if(!done)items.push({h:"Declaration"},...DECL_TEXT.map((t,i)=>(i+1)+". "+t),{h:"Ownership Disclaimer"},plain(OWN_DISCLAIMER).replace(/^Ownership Disclaimer:\s*/,""));
   downloadPdf(done?"New-Connection-Application-"+a.no.replace(/\//g,"-")+".pdf":"New-Connection-Application-PREVIEW.pdf",
     "Application for New Connection ("+OPT_NAME[OPT]+")"+(done?"":" - Preview"),items);}
 /* Final submit: an OTP is sent to the verified phone and email. The message has a link to download the application preview. */
