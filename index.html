@@ -451,6 +451,7 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
 .sf.wiz .back{margin-right:auto;order:-1}
 .sf.wiz .savemsg{order:-2;flex-basis:100%;text-align:right}
 .sf.wiz .savemsg:empty{display:none}
+.sf.wiz .autosave{order:-3;flex-basis:100%;text-align:right;font-size:12px;color:var(--ok)}
 .btn.big{height:50px;padding:0 28px;font-size:15.5px;border-radius:12px}
 @media (max-width:860px){
   .stepper{padding:6px}
@@ -685,7 +686,11 @@ function optUrl(o){const q=new URLSearchParams(location.search);q.delete("opt");
 /* No. with same details is fixed at 1 for the primary connection */
 const fixPrimaryCount=()=>{const c=S.conns&&S.conns[S.primary];if(c)c.count="1";};
 function save(){fixPrimaryCount();try{const c=JSON.parse(JSON.stringify(S));NOSAVE.forEach(k=>delete c.f[k]);localStorage.setItem(DRAFT_KEY,JSON.stringify(c));
-  $("#draftState").textContent="Draft saved "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}catch(e){}}
+  LAST_SAVE=new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});$("#draftState").textContent="Draft saved "+LAST_SAVE;
+  document.querySelectorAll(".autosave").forEach(e=>e.textContent=autoSaveText());}catch(e){}}
+/* Every field is saved in this browser as it is filled in; each step's footer shows when */
+let LAST_SAVE="";
+const autoSaveText=()=>LAST_SAVE?`✓ Saved automatically at ${LAST_SAVE}`:"Your entries are saved automatically as you fill them in.";
 function load(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY));if(d&&!d.submitted){S=Object.assign(fresh(),d);if(!S.holder)S.holder="Personal";if(S.appType==="MCMSB"&&!isA())S.term="Permanent";if(!S.f.c_country)S.f.c_country="India";if(!S.f.c_state&&S.f.c_country==="India")S.f.c_state="Karnataka";if(!S.f.phone&&d.phones&&d.phones[0])S.f.phone=d.phones[0].num;$("#draftState").textContent="Draft restored";}}catch(e){}}
 
 /* Bring a draft, demo or fetched record up to the current rules */
@@ -1542,7 +1547,7 @@ function secHTML(i){
     <div class="right"><span class="tag ok" ${dn?"":"hidden"}>Complete</span></div></div>
    <div class="sb" id="sb-${i}">${s.r?s.r():grid(s.defs())}
      <div class="banner err" role="alert" hidden></div>
-     <div class="sf wiz"><span class="savemsg" id="saveMsg" role="status" aria-live="polite"></span>
+     <div class="sf wiz"><span class="autosave">${autoSaveText()}</span><span class="savemsg" id="saveMsg" role="status" aria-live="polite"></span>
        ${i>0?`<button class="btn back" data-act="back">← Back</button>`:""}
        <button class="btn" data-act="saveDraft">💾 Save Draft</button>
        ${last?`<button class="btn pri big" data-act="submit">Submit</button>`:`<button class="btn pri big" data-act="next">Save &amp; Next →</button>`}</div></div>
