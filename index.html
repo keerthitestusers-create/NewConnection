@@ -228,6 +228,14 @@ dl.kv dt{color:var(--ink2)}dl.kv dd{margin:0;font-weight:600}
 .copt b{font-size:15px}
 .copt span{font-size:13px;color:var(--ink2)}
 .copt.sel{border-color:var(--acc);background:var(--acc-bg)}
+/* Small toggles: Single / Multiple Connection, LT / HT/EHT / MC/MSB, Temporary / Permanent */
+.tgl{display:inline-flex;flex-wrap:wrap;align-self:flex-start;gap:2px;border:1px solid var(--line);border-radius:999px;padding:3px;background:#f3f6fc;margin-top:4px;max-width:100%}
+.tbtn{border:0;background:transparent;font-family:inherit;font-size:12.5px;font-weight:600;line-height:1.2;color:var(--ink2);padding:6px 14px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s}
+.tbtn:hover:not(:disabled):not(.on){background:#e6ebf8;color:var(--acc)}
+.tbtn.on{background:var(--grad);color:#fff;box-shadow:0 3px 8px -3px rgba(66,64,220,.6)}
+.tbtn:disabled{opacity:.45;cursor:not-allowed}.tbtn.on:disabled{opacity:1;cursor:default}
+.tbtn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tgl-hint{font-size:12px;margin-top:2px}
 .copt[disabled]{cursor:not-allowed;opacity:.55}
 .panel{border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:14px;background:#fbfcfd}
 .panel h3{margin:0 0 8px;font-size:14.5px}
@@ -314,6 +322,10 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
 .needl{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
 .manual{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line,#d6dbe3);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
 .panel.need{background:#f8faff;margin-bottom:16px}
+.needd>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.needd>summary::-webkit-details-marker{display:none}
+.needd>summary h3{margin:0}.needd>summary::after{content:"\25B8";margin-left:auto;color:var(--acc);font-size:15px;transition:transform .15s}
+.needd[open]>summary::after{transform:rotate(90deg)}.needd[open]>summary{margin-bottom:10px}
+.needd>summary:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}.needd>summary .needsum{color:var(--acc)}
 .rvw{display:grid;gap:10px}
 .rcard{border:1px solid #dfe6f6;border-radius:12px;padding:10px 14px;background:#fff}
 .rcard.rbad{border-color:#f3c2c2;background:#fff8f8}
@@ -1178,10 +1190,11 @@ const personDefs=()=>{const B=S.holder==="Business";return[
 /* ---------- Section renderers ---------- */
 /* Documents to keep ready, shown before the applicant starts */
 function rDocsNeeded(){
-  return `<div class="panel need" style="margin-top:0"><h3>📂 Documents required</h3>
+  /* Collapsed until the applicant opens it; UI.docsOpen keeps it open across re-renders */
+  return `<div class="panel need" style="margin-top:0"><details class="needd" ${UI.docsOpen?"open":""}><summary><h3>📂 Documents required</h3><span class="hint needsum">${UI.docsOpen?"Hide":"Show the list"}</span></summary>
    <p class="note" style="margin:0 0 8px">Keep these ready before you start. Allowed types: JPG, PDF, BMP, TIF, GIF. Maximum total size: 4 MB.</p>
    <ul class="needl">${DOCS.map(d=>`<li><b>${esc(d.name)}</b>${d.req?'<span class="req">*</span>':""}<div class="hint">${esc(d.what)}</div></li>`).join("")}
-    <li><b>Alternative of PTID</b> <span class="hint">(only for BBMP premises without a Property Tax ID)</span><div class="hint">Authorization by BBMP, other Govt. agency authorization, or registered sale deed.</div></li></ul>
+    <li><b>Alternative of PTID</b> <span class="hint">(only for BBMP premises without a Property Tax ID)</span><div class="hint">Authorization by BBMP, other Govt. agency authorization, or registered sale deed.</div></li></ul></details>
    <div class="manual"><span aria-hidden="true">📘</span><a href="#" class="dlink" data-act="manual">Download User Manual / Guide (PDF)</a><span class="hint">Demo file</span></div></div>`;
 }
 function rEkyc(){
@@ -1213,8 +1226,12 @@ function rEkyc(){
 function rCount(){const n=+S.f.meters||0;
   const cards=isA()?[["1","Single Connection","One meter connection."],["N","Multiple Connection","Two or more meter connections."]]
     :[["1","Single Connection","One meter connection: LT or HT/EHT."],["N","Multiple Connection","Two or more meter connections: MC/MSB."]];
+  const items=cards.map(([v,b,t])=>({v,t:b,title:t,on:v==="1"?n===1:n>1})),sel=items.find(x=>x.on);
   return `<div class="field" data-field="count"><span class="flabel">Single Connection / Multiple Connection</span>
-   <div class="choice">${cards.map(([v,b,t])=>{const on=v==="1"?n===1:n>1;return `<button type="button" class="copt ${on?"sel":""}" data-act="pickCount" data-v="${v}" aria-pressed="${on}"><b>${b}</b><span>${t}</span></button>`;}).join("")}</div></div>`;}
+   ${tgl("Single Connection or Multiple Connection",items,"pickCount",sel?sel.title:"")}</div>`;}
+/* Small toggle (segmented buttons) used for Single / Multiple, LT / HT/EHT / MC/MSB and Temporary / Permanent.
+   items: {v,t,on,dis,title}; the hint below shows what the selected option means */
+const tgl=(label,items,act,hint)=>`<div class="tgl" role="group" aria-label="${esc(label)}">${items.map(it=>`<button type="button" class="tbtn ${it.on?"on":""}" ${it.dis?"disabled":`data-act="${act}"`} data-v="${it.v}" aria-pressed="${!!it.on}"${it.title?` title="${esc(it.title)}"`:""}>${it.t}</button>`).join("")}</div>${hint?`<div class="hint tgl-hint">${hint}</div>`:""}`;
 /* JVS: the Single Connection / Multiple Connection slabs choose the type; ⓘ shows what each is applicable for */
 const rJvsInfo=()=>`<div class="jinfo"><span class="hint">Applicable for:</span>${tiers().map(t=>`<button type="button" class="btn sm ghost" data-act="info" data-v="${t.id}" aria-expanded="${UI.info===t.id}" aria-controls="eligPanel">ⓘ ${t.code}</button>`).join("")}</div>`;
 function rType(){
@@ -1224,13 +1241,13 @@ function rType(){
   const lab=t=>{if(S.appType===t.id)return "✓ Selected";if(jv)return t.id==="LT"?"For 1 meter":"For 2 or more meters";
     if(!n)return "Choose the count first";if(!typeAllowed(t.id))return t.id==="MCMSB"?"For 2 or more meters":"For 1 meter only";return "Choose";};
   return (jv?`<p class="note" style="margin-top:0">Choose the number of meter connections required, or select <b>Single Connection</b> or <b>Multiple Connection</b>. Select <b>ⓘ</b> to see what each is applicable for.</p>${grid([metersDef()])}${rCount()}${rJvsInfo()}`
-    :`<p class="note" style="margin-top:0">Choose the number of meter connections required, or select <b>Single Connection</b> or <b>Multiple Connection</b>. Then choose the type of connection: with 1 meter choose <b>LT</b> or <b>HT/EHT</b>; with 2 or more, <b>MC/MSB</b> is chosen. Select <b>ⓘ</b> to see what each is applicable for.</p>${grid([metersDef()])}${rCount()}`)+`
-  <div class="opts ${jv?"auto":""}" ${jv?"hidden":""} role="radiogroup" aria-label="Application type${jv?" (chosen from the number of meter connections)":""}">${tiers().map(t=>{const on=S.appType===t.id,ok=!jv&&typeAllowed(t.id);return `
-   <div class="opt ${on?"sel":""} ${ok||jv?"":"dis"} ${UI.info===t.id?"inf":""}" role="radio" ${ok?`tabindex="0" data-act="pickType"`:`aria-disabled="true"`} aria-checked="${on}" data-v="${t.id}">
+    :`<p class="note" style="margin-top:0">Choose the number of meter connections required, or select <b>Single Connection</b> or <b>Multiple Connection</b>. Then choose the type of connection: with 1 meter choose <b>LT</b> or <b>HT/EHT</b>; with 2 or more, <b>MC/MSB</b> is chosen. Select <b>ⓘ</b> to see what each is applicable for.</p>${grid([metersDef()])}${rCount()}
+  <div class="opts" role="radiogroup" aria-label="Application type">${tiers().map(t=>{const on=S.appType===t.id,ok=typeAllowed(t.id);return `
+   <div class="opt ${on?"sel":""} ${ok?"":"dis"} ${UI.info===t.id?"inf":""}" role="radio" ${ok?`tabindex="0" data-act="pickType"`:`aria-disabled="true"`} aria-checked="${on}" data-v="${t.id}">
      <button type="button" class="ibtn" data-act="info" data-v="${t.id}" aria-expanded="${UI.info===t.id}" aria-controls="eligPanel" aria-label="Applicable for: ${t.code}" title="Applicable for">i</button>
      <div class="code">${t.code}</div><div class="nm">${t.name}</div>
      <span class="btn sm ${on?"pri":""}">${lab(t)}</span>
-   </div>`;}).join("")}</div>
+   </div>`;}).join("")}</div>`)+`
   ${info?`<div class="elig" id="eligPanel" role="region" aria-label="Applicable for: ${info.code}">
     <div class="eh"><b>Applicable for – ${info.code} <span class="nm2">${info.name}</span></b><span class="tbd">sample text</span>
       <button type="button" class="x" data-act="info" data-v="${info.id}" aria-label="Close applicable for details">✕</button></div>
@@ -1239,6 +1256,8 @@ function rType(){
   </div>`:""}
   <div class="field" data-field="appType"><div class="err"></div></div>`;
 }
+/* Temporary / Permanent fixed to Permanent (JVS, MC/MSB): the toggle shows it, Temporary can't be chosen */
+const fixedPerm=hint=>tgl("Connection type",[{v:"Temporary",t:"Temporary",dis:1},{v:"Permanent",t:"Permanent",on:1,dis:1}],"",hint);
 function rTerm(){
   const msb=isMSB();
   const kind="";
@@ -1250,17 +1269,15 @@ function rTerm(){
 </div>`;
   /* JVS: only the Temporary Account Id. Get Details or Skip => Permanent (JVS is never Temporary) */
   if(isA()){const t=S.tempDetails||S.tempSkipped?"Permanent":"";
-    return (t?`<div class="field" data-field="term"><span class="flabel">Connection Type</span><div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>${t}</b><span>${S.tempDetails?"Details fetched from the Temporary Account.":"No Temporary Account Id: applying for a Permanent connection."}</span></button></div></div>`:"")
+    return (t?`<div class="field" data-field="term"><span class="flabel">Connection Type</span>${fixedPerm(S.tempDetails?"Details fetched from the Temporary Account.":"No Temporary Account Id: applying for a Permanent connection.")}</div>`:"")
       +tempPanel("If you have a temporary connection, enter its Temporary Account Id and select Get Details: its details are filled in. Otherwise select Skip. Either way the application is for a Permanent connection: JVS applications are never Temporary.");}
   /* MC/MSB: Permanent only, already selected; no Temporary option */
-  if(msb)return `<div class="field" data-field="term"><span class="flabel">Connection Type</span>
-    <div class="choice"><button type="button" class="copt sel" aria-pressed="true" aria-disabled="true" style="cursor:default"><b>Permanent</b><span>MC/MSB applications are always Permanent.</span></button></div></div>`
+  if(msb)return `<div class="field" data-field="term"><span class="flabel">Connection Type</span>${fixedPerm("MC/MSB applications are always Permanent.")}</div>`
     +tempPanel("If there is a temporary connection, enter its ID and select Get Details to bring its details across. Otherwise, select Skip.");
+  const tmpTxt=S.appType==="HT"?"For a limited period. Only HT5 (above 67 HP) is available.":"For a limited period, such as construction or events. Only LT7 is available.",prmTxt="Long-term supply for the premises.";
   let h=kind+`<div class="field" data-field="term"><span class="flabel">Select Connection Permanent or Temporary<span class="req">*</span></span>
-  <div class="choice">
-   <button type="button" class="copt ${S.term==="Temporary"?"sel":""}" data-act="pickTerm" data-v="Temporary" aria-pressed="${S.term==="Temporary"}"><b>Temporary</b><span>${S.appType==="HT"?"For a limited period. Only HT5 (above 67 HP) is available.":"For a limited period, such as construction or events. Only LT7 is available."}</span></button>
-   <button type="button" class="copt ${S.term==="Permanent"?"sel":""}" data-act="pickTerm" data-v="Permanent" aria-pressed="${S.term==="Permanent"}"><b>Permanent</b><span>Long-term supply for the premises.</span></button>
-  </div><div class="err"></div></div>`;
+  ${tgl("Temporary or Permanent",[{v:"Temporary",t:"Temporary",title:tmpTxt,on:S.term==="Temporary"},{v:"Permanent",t:"Permanent",title:prmTxt,on:S.term==="Permanent"}],"pickTerm",
+    S.term==="Temporary"?tmpTxt:S.term==="Permanent"?prmTxt:"")}<div class="err"></div></div>`;
   if(S.term==="Permanent")h+=tempPanel("If you already have a temporary connection, enter its ID to bring its details across. Otherwise, skip.");
   return h;
 }
@@ -1298,11 +1315,10 @@ function vApp(){if(!S.f.meters)return [["meters","Choose the number of meter con
   if(!S.appType)return [["appType",isA()?"Choose an application type.":"Choose LT or HT/EHT."]];return vTerm();}
 function rHolder(){
   const lk=false; /* fetched details can be changed */
-  /* Business / Personal as choice cards, like Temporary / Permanent */
-  const opts=[["Business","For a company, firm, trust or other organisation."],["Personal","For an individual applicant."]];
-  const cards=`<div class="field" data-field="holder"><span class="flabel">Select Business or Personal<span class="req">*</span></span>
-   <div class="choice">${opts.map(([t,s])=>`<button type="button" class="copt ${S.holder===t?"sel":""}" data-act="pickHolder" data-v="${t}" aria-pressed="${S.holder===t}" ${lk&&S.holder!==t?"disabled":""}><b>${t}</b><span>${s}</span></button>`).join("")}</div><div class="err"></div></div>`;
-  return cards;
+  /* Business / Personal as a small toggle, like Temporary / Permanent */
+  const opts=[["Business","For a company, firm, trust or other organisation."],["Personal","For an individual applicant."]],cur=opts.find(([t])=>t===S.holder);
+  return `<div class="field" data-field="holder"><span class="flabel">Select Business or Personal<span class="req">*</span></span>
+   ${tgl("Business or Personal",opts.map(([t,s])=>({v:t,t,title:s,on:S.holder===t,dis:lk&&S.holder!==t})),"pickHolder",cur?cur[1]:"")}<div class="err"></div></div>`;
 }
 function rPersonal(){const d=personDefs();return grid(brBefore(d,[...(isA()?[]:["signatory"]),"email","phType",...d.filter(x=>/^xphone/.test(x.k)).slice(0,1).map(x=>x.k),"idType","joint"]));}
 function rLocation(part){
@@ -1974,6 +1990,8 @@ main.addEventListener("paste",e=>{const t=e.target,k=t.dataset&&t.dataset.k;if(!
   e.preventDefault();const c=(e.clipboardData.getData("text")||"").replace(/\s/g,"").toUpperCase();
   const s=t.selectionStart,en=t.selectionEnd;t.value=(t.value.slice(0,s)+c+t.value.slice(en)).slice(0,t.maxLength>0?t.maxLength:99);
   t.dispatchEvent(new Event("input",{bubbles:true}));});
+/* Documents required (eKYC step): remember whether it is open */
+document.addEventListener("toggle",e=>{const d=e.target;if(d.classList&&d.classList.contains("needd")){UI.docsOpen=d.open;const s=d.querySelector(".needsum");if(s)s.textContent=d.open?"Hide":"Show the list";}},true);
 main.addEventListener("keydown",e=>{const t=e.target;if(e.key==="Enter"&&t.dataset&&t.dataset.vk){e.preventDefault();A.vCheck({dataset:{v:t.dataset.vk},closest:s=>t.closest(s)});}});
 main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   if(t.dataset.q){UI[t.dataset.q]=t.value;return;}
