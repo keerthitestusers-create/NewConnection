@@ -138,7 +138,6 @@ input[readonly]{background:var(--bg);color:var(--ink2)}
 .mapbox{width:min(860px,96vw);max-height:94vh;display:flex;flex-direction:column}
 .mapc{height:min(460px,60vh);margin:0 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#eef2f8;position:relative}
 .mp-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2);font-size:13px;padding:20px;text-align:center}
-.mp-up{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 14px 10px}.mp-pmsg{font-size:12.5px;color:var(--ink2)}
 .mp-read{margin:8px 14px 0;font-size:13px;color:var(--ink2)}.mp-bad{color:#b42318;font-weight:600;margin-left:6px}
 .mp-pin{background:none;border:0}.mp-pin span{display:block;font-size:34px;line-height:36px;text-align:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));cursor:grab}
 .mapbox .vh{display:flex;justify-content:space-between;align-items:center}
@@ -1329,11 +1328,12 @@ function rPersonal(){const d=personDefs();return grid(brBefore(d,[...(isA()?[]:[
 function rLocation(part){
   const gp=files.geoPhoto, st=S.f.geoPhotoState;
   /* Find the location: search (OpenStreetMap Nominatim, Karnataka only), current location, or the map.
-     The geo-tagged photo is uploaded in Document Upload; its location is read from it if present. */
+     The geo-tagged photo can be uploaded here or in Document Upload (same file); its location is read from it if present. */
   const geo=`<div class="panel geo" data-field="geoPhoto" style="margin-top:0">
-    <p class="note" style="margin:0 0 10px">Use your current location, or search for the place and choose it on the map. Latitude and Longitude are filled in, and the Sub Division and Section Office are found from them. If the Geo-Tagged Building/Site photo uploaded in Document Upload has a location, it is read from the photo.</p>
-    <div class="locbar"><button type="button" class="btn" data-act="geo">⌖ Use my current location</button><button type="button" class="btn" data-act="mapPick">📍 Search/Choose on map</button></div>
+    <p class="note" style="margin:0 0 10px">Upload the geo-tagged photo of the building, use your current location, or search for the place and choose it on the map. Latitude and Longitude are filled in, and the Sub Division and Section Office are found from them. The photo is also added to Document Upload.</p>
+    <div class="locbar"><span class="btn filebtn">📷 Upload geo-tagged photo<input type="file" data-geo="1" accept="image/*,.jpg,.jpeg,.jpe,.jfif" aria-label="Upload the Geo-Tagged Building/Site photo"></span><button type="button" class="btn" data-act="geo">⌖ Use my current location</button><button type="button" class="btn" data-act="mapPick">📍 Search/Choose on map</button></div>
     ${UI.locMsg?`<div class="lmsg" role="status">${UI.locMsg}</div>`:""}${resList(UI.locRes,"locPick")}
+    ${docErr.geoPhoto?`<div class="st bad" style="margin-top:8px">✕ ${esc(docErr.geoPhoto)}</div>`:""}
     ${gp?`<div class="st ${st==="ok"?"ok":st==="nogps"?"bad":""}" style="margin-top:8px">${st==="ok"?"✓ Location read from the geo-tagged photo":st==="nogps"?"⚠ No location found in the geo-tagged photo":"Geo-tagged photo:"} ${esc(gp.name)}${st==="nogps"?". Use your current location, or search/choose on the map.":""} <button class="btn sm view" data-act="viewDoc" data-k="geoPhoto">👁 View</button></div>`:""}
     <div class="err"></div></div>`;
   const so=S.f.section?`<div class="so" role="note"><div class="of">For verification with your Section Office</div>
@@ -1910,20 +1910,14 @@ function openMapPicker(opener){
   let pos=has?[la0,lo0]:BLR.slice();
   const v=document.createElement("div");v.className="viewer";v.setAttribute("role","dialog");v.setAttribute("aria-modal","true");v.setAttribute("aria-labelledby","mp-t");
   v.innerHTML=`<div class="vbox mapbox"><div class="vh"><b id="mp-t">📍 Choose the location on the map</b><button class="btn sm mp-x" aria-label="Close">✕</button></div>
-    <p class="note" style="margin:10px 14px 8px">Search for the place, then drag the pin to the building, or click on the map to move it there. Or upload the geo-tagged photo of the building: the pin moves to where it was taken.</p>
+    <p class="note" style="margin:10px 14px 8px">Search for the place, then drag the pin to the building, or click on the map to move it there.</p>
     <div class="mp-srch"><div class="lsearch"><input type="search" class="mp-q" maxlength="120" placeholder="Search a place in Karnataka" aria-label="Search for a place"><button type="button" class="btn mp-go">🔍 Search</button></div><div class="lmsg mp-smsg" aria-live="polite"></div><div class="mp-res"></div></div>
-    <div class="mp-up"><span class="btn filebtn">📷 Upload geo-tagged photo<input type="file" class="mp-file" accept="image/*,.jpg,.jpeg,.jpe,.jfif" aria-label="Upload the Geo-Tagged Building/Site photo"></span><span class="mp-pmsg" aria-live="polite"></span></div>
     <div class="mapc" id="mp-map"><div class="mp-load">Loading map…</div></div>
     <div class="mp-read" aria-live="polite"></div>
     <div class="cbf"><button class="btn mp-no">Cancel</button><button class="btn pri mp-ok">Use this location</button></div></div>`;
-  const read=v.querySelector(".mp-read"),okB=v.querySelector(".mp-ok"),pmsg=v.querySelector(".mp-pmsg");
-  let photo=null,gps=null,pin=null,map=null;
+  const read=v.querySelector(".mp-read"),okB=v.querySelector(".mp-ok");
+  let pin=null,map=null;
   const moveTo=(q,z)=>{pos=q;if(pin){pin.setLatLng(q);map.setView(q,z||Math.max(map.getZoom(),17));}show();};
-  v.querySelector(".mp-file").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-    const m=fileProblem(f,"geoPhoto");if(m){pmsg.innerHTML=`<span class="mp-bad">✕ ${esc(m)}</span>`;return;}
-    photo=f;gps=await readGps(f);
-    if(gps){moveTo([gps.lat,gps.lng],17);pmsg.innerHTML=`✓ Location read from <b>${esc(f.name)}</b>. Drag the pin if it is not on the building.`;}
-    else pmsg.innerHTML=`<span class="mp-bad">⚠ No location found in ${esc(f.name)}.</span> The photo will still be saved. Drag the pin to the building.`;});
   const show=()=>{const inB=inBescom(pos[0],pos[1]);
     read.innerHTML=`Latitude <b>${pos[0].toFixed(6)}</b> · Longitude <b>${pos[1].toFixed(6)}</b>${inB?"":` <span class="mp-bad">Outside BESCOM's service area</span>`}`;okB.disabled=!inB;};
   const close=()=>{v.remove();document.removeEventListener("keydown",k);if(opener&&opener.focus)opener.focus();};
@@ -1939,22 +1933,20 @@ function openMapPicker(opener){
     if(e.target.closest(".mp-go")){doSearch();return;}
     if(e.target===v||e.target.closest(".mp-no,.mp-x"))close();
     else if(e.target.closest(".mp-ok")&&!okB.disabled){
-      const fromPhoto=gps&&Math.abs(gps.lat-pos[0])<1e-7&&Math.abs(gps.lng-pos[1])<1e-7;
-      if(photo){delete docErr.geoPhoto;files.geoPhoto=photo;}
-      /* "ok" only while the location is the one in the photo; a moved pin is the applicant's choice */
-      S.f.geoPhotoState=fromPhoto?"ok":(files.geoPhoto&&S.f.geoPhotoState==="nogps"&&!photo?"nogps":"");
+      /* the pin is the applicant's choice, so the location no longer counts as read from the photo */
+      S.f.geoPhotoState=files.geoPhoto&&S.f.geoPhotoState==="nogps"?"nogps":"";
       S.f.lat=Math.abs(pos[0]).toFixed(6)+" N";S.f.lng=Math.abs(pos[1]).toFixed(6)+" E";geofence();close();after(SEC_LOC);renderSec(SEC_MISC);renderSec(SEC_DOCS);refreshHeads();}});
   document.addEventListener("keydown",k);document.body.appendChild(v);show();v.querySelector(".mp-x").focus();
   loadLeaflet().then(()=>{
     const box=v.querySelector("#mp-map");if(!box.isConnected)return;box.innerHTML="";
-    map=L.map(box).setView(pos,gps?17:has?17:12);
+    map=L.map(box).setView(pos,has?17:12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
     pin=L.marker(pos,{draggable:true,autoPan:true,title:"Drag to the building",keyboard:true,
       icon:L.divIcon({className:"mp-pin",html:'<span aria-hidden="true">📍</span>',iconSize:[36,36],iconAnchor:[18,34]})}).addTo(map);
     pin.on("drag dragend",()=>{const q=pin.getLatLng();pos=[q.lat,q.lng];show();});
     map.on("click",e=>{pin.setLatLng(e.latlng);pos=[e.latlng.lat,e.latlng.lng];show();});
     v._map=map;setTimeout(()=>map.invalidateSize(),50);
-  }).catch(()=>{const box=v.querySelector("#mp-map");if(box)box.innerHTML=`<div class="mp-load">The map could not be loaded. Check the internet connection. You can still upload the geo-tagged photo, or close this and type the Latitude and Longitude.</div>`;show();});
+  }).catch(()=>{const box=v.querySelector("#mp-map");if(box)box.innerHTML=`<div class="mp-load">The map could not be loaded. Check the internet connection. You can close this and type the Latitude and Longitude.</div>`;show();});
 }
 
 /* ---------- Confirmation dialog ---------- */
