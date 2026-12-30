@@ -1181,8 +1181,8 @@ const personDefs=()=>{const B=S.holder==="Business";return[
       :[F("applicantName","Applicant Name","text",{req:1,ro:1,hint:"Filled from eKYC. It can't be changed."})]),
  F("gender","Gender","select",{options:["Male","Female","Others"]}),
  F("email","Email ID","email",{req:1,max:100,ph:"name@example.com",check:vEmail,verify:"email"}),
- F("phType","Phone Type","select",{options:["Mobile","LandLine"],dis:phoneFrozen}),
- F("phone","Phone Number","tel",{req:1,im:"tel",max:12,verify:"phone",addon:()=>multiPhones()?`<button type="button" class="addph" data-act="addPhone" title="Add another phone number" aria-label="Add another phone number">+</button>`:"",ph:()=>S.f.phType==="LandLine"?"08012345678":"9876543210",check:v=>vPhone(S.f.phType)(v),
+ F("phType","Phone Type","ro",{value:()=>(S.f.phType="Mobile")}) /* always Mobile, also for drafts saved with LandLine */,
+ F("phone","Phone Number","tel",{req:1,im:"tel",max:12,verify:"phone",addon:()=>multiPhones()?`<button type="button" class="addph" data-act="addPhone" title="Add another phone number" aria-label="Add another phone number">+</button>`:"",ph:"9876543210",check:v=>vPhone("Mobile")(v),
    hint:()=>phoneFrozen()?"From Temporary Account "+(S.tempDetails?S.tempDetails["Account Id"]:"")+". It can't be changed.":""}),
  ...xPhoneDefs(),
  F("idType","ID Type","select",{req:1,options:ID_TYPES,info:"Choose the identity document you will upload as Identity Proof in Document Upload. The ID Number must match that document. Aadhaar is not listed, because it is already verified through eKYC."}),
@@ -1498,11 +1498,11 @@ function vInner(k){
   const lab=k==="phone"?"phone number":"email ID";
   if(isVerified(k))return `<span class="vok">✓ Verified</span>`;
   const o=VO[k];
-  if(!o||o.to!==vNorm(k,S.f[k]))return `<button type="button" class="btn sm" data-act="vSend" data-v="${k}">${k==="phone"&&S.f.phType==="LandLine"?"📞 Call me with OTP":"Send OTP"}</button><span class="vneed">Verify the ${lab} with OTP.</span>`;
+  if(!o||o.to!==vNorm(k,S.f[k]))return `<button type="button" class="btn sm" data-act="vSend" data-v="${k}">Send OTP</button><span class="vneed">Verify the ${lab} with OTP.</span>`;
   const left=Math.max(0,Math.ceil((o.until-Date.now())/1000));
   return `<input type="text" id="vo_${k}" data-vk="${k}" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit OTP" aria-label="OTP sent to the ${lab}"><button type="button" class="btn sm pri" data-act="vCheck" data-v="${k}">Verify</button>
     <span class="timer" data-vtimer="${k}">${left?`Resend OTP in ${left} s`:`<button type="button" class="btn sm ghost" data-act="vSend" data-v="${k}">Resend OTP</button>`}</span>
-    <span class="vdemo">Demo: OTP <b>${o.code}</b> sent ${k==="phone"?(S.f.phType==="LandLine"?"by voice call to ":"by SMS to ")+esc(maskPhone(o.to)):"to "+esc(maskEmail(S.f.email))}.</span>`;}
+    <span class="vdemo">Demo: OTP <b>${o.code}</b> sent ${k==="phone"?"by SMS to "+esc(maskPhone(o.to)):"to "+esc(maskEmail(S.f.email))}.</span>`;}
 const vRefresh=k=>{const el=document.getElementById("vr_"+k);if(el)el.innerHTML=vInner(k);};
 /* One section: personal details, power supply address, contact address */
 /* Personal Details */
