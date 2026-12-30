@@ -28,7 +28,10 @@ header.top p{margin:2px 0 0;color:#c9d4ff;font-size:13px}
 header.top .req{color:#ffb4b4}
 .optsw{margin-left:auto;display:flex;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:3px;gap:2px}
 .optsw a{color:#dfe6ff;text-decoration:none;font-size:13px;font-weight:600;padding:5px 14px;border-radius:16px}
-.optsw a:hover{background:rgba(255,255,255,.15)}
+.optsw .lbtn{all:unset;box-sizing:border-box;cursor:pointer;color:#dfe6ff;font-size:13px;font-weight:600;padding:5px 12px;border-radius:16px;white-space:nowrap}
+.optsw .lbtn:hover{background:rgba(255,255,255,.15)}.optsw .lbtn[aria-pressed="true"]{background:#fff;color:#0b1d4d}.optsw .lbtn:focus-visible{outline:2px solid #ffd261;outline-offset:1px}
+.langsw+.optsw{margin-left:0}
+html:lang(kn) :is(.stl,h1,h2,h3,label,.flabel,.btn,.tag,.scur){line-height:1.5}.optsw a:hover{background:rgba(255,255,255,.15)}
 .optsw a[aria-current="page"]{background:#fff;color:#0b1d4d}
 .phrow{display:flex;gap:8px;align-items:center}.phrow input{flex:1;min-width:0}
 .addph{flex:none;width:30px;height:30px;border-radius:6px;border:0;background:#5aa02c;color:#fff;font:700 20px/1 system-ui,sans-serif;cursor:pointer}
@@ -540,6 +543,7 @@ select:disabled{background-color:#f3f6fc;color:var(--ink2);border-style:dashed;c
 <header class="top"><div class="in">
   <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#0b1d4d"><path d="M13.5 2 4 13.5h6.5L9 22l11-12.5h-6.8z"/></svg></div>
   <div><h1>Application for New Connection <span class="optbadge" id="optBadge"></span></h1><p>Fields marked <span class="req">*</span> are mandatory.</p></div>
+  <div class="optsw langsw" id="langSw" role="group" aria-label="Language / ಭಾಷೆ"></div>
   <nav class="optsw" id="optSw" aria-label="Application form"></nav>
   <span class="draft"><span id="draftState" aria-live="polite"></span> <button class="linkbtn" data-act="startOver">Start over</button></span>
 </div></header>
@@ -574,7 +578,7 @@ const SINGLE_PHASE_MAX_KW=5;
 /* Loads above this are fixed to Three Phase (Required Phase can't be changed) */
 const THREE_PHASE_DEFAULT_KW=5;
 const wantsThree=kw=>+kw>THREE_PHASE_DEFAULT_KW;
-const phaseHint=kw=>wantsThree(kw)?`🔒 Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW.`:`Up to ${SINGLE_PHASE_MAX_KW} kW: choose Single or Three Phase. Above ${THREE_PHASE_DEFAULT_KW} kW it is fixed to Three Phase.`;
+const phaseHint=kw=>wantsThree(kw)?`🔒 Fixed to Three Phase for loads above 5 kW (6.7 HP).`:`Up to 5 kW (6.7 HP): choose Single or Three Phase. Above that it is fixed to Three Phase.`;
 const phaseMsg=(phase,kw)=>phase==="Single Phase"&&+kw>SINGLE_PHASE_MAX_KW?`Single Phase is for loads up to ${SINGLE_PHASE_MAX_KW} kW. Choose Three Phase for ${+kw} kW.`:null;
 /* Option lists not shown in the document: sample values, marked in the UI */
 /* Karnataka districts */
@@ -629,13 +633,12 @@ const metersDef=()=>F("meters","Number of meter connections required","select",{
 const typeAllowed=id=>isA()||(!!S.f.meters&&(+S.f.meters>1?id==="MCMSB":id!=="MCMSB"));
 const connTotal=()=>(S.conns||[]).reduce((t,c,i)=>t+(i===S.primary?1:(parseInt(c.count)||1)),0);
 /* JVS is only for LT1 Domestic and LT3 Commercial, for loads up to 18 kW (excluding 18 kW) */
-/* JVS load choices, as in the JVS portal (values in kW; below 18 kW) */
-const JVS_LOADS=["0.24","0.5","0.75","1","2","3","4","5","6","7","7.5","8","9","10","11","12","13","14","15","16","17"];
-const loadLabel=v=>+v<1?Math.round(+v*1000)+"W":v+"KW";
 const JVS_PSR=["Domestic-LT1","Commercial - LT3","EVC-Station-LT6C"], JVS_CONN_TYPES=["Domestic - LT1","Commercial - LT3","Electric Vehicle Charging - LT6C"], JVS_MAX_KW=18;
 /* Friendlier display names (stored value stays the tariff code) */
 const RENAME={"Domestic-LT1":"Supply to House (Domestic - LT1)","Domestic - LT1":"Supply to House (Domestic - LT1)"};
 const LABEL=o=>RENAME[o]||o;
+/* Load is entered in HP for industrial (and pump) tariffs, in kW for domestic, commercial and the rest */
+const unitFor=t=>/LT5|LT4|LT6a|HT2a|Industr|Irrigation|Water Supply/i.test(t||"")?"HP":"kW";
 /* Geo-fencing: SAMPLE reference points per Sub Division / Section Office.
    Replace with the real boundary data (polygons) from GIS. */
 const SUBDIV_GEO={"C1 RAJAJINAGARA IIND BLOCK":[12.991,77.552],"C2 MALLESHWARAM":[13.003,77.570],"C3 JALAHALLI":[13.046,77.548],"C4 HEBBALA":[13.036,77.597],
@@ -646,12 +649,12 @@ const SECTION_GEO={"ABBIGERE OMU":[13.073,77.523],"BEML OMU":[13.035,77.530],"JA
 const GEO_RADIUS_KM=8;
 const divisionOf=sd=>sd?(sd[0]==="C"?"Division C (sample)":"Division E (sample)"):"";
 const soNo=sec=>{if(!sec)return "";const sd=S.f.subdiv||"";const list=secOptions();return "SO-"+sd.split(" ")[0]+"-"+String(Math.max(1,list.indexOf(sec)+1)).padStart(2,"0");};
-const STEP_NAMES=["eKYC","Application Details","Personal Details","Connection Address","Contact Address","Miscellaneous Details 1","LEC Details & Miscellaneous Details 2","Miscellaneous Details 2","Document Upload","Review & Submit"];
-/* Section positions used by code (the geo-tagged photo lives inside the address step; building details are in Miscellaneous Details 1) */
+const STEP_NAMES=["eKYC","Application Details","Personal Details","Connection Address","Contact Address","Power Supply & Building Details","","","Document Upload","Review & Submit"];
+/* Section positions used by code (building details are in Power Supply & Building Details) */
 /* Shorter names for the arrow step bar (full names are used in each step heading) */
-const STEP_SHORT=["eKYC","Application","Personal Details","Connection Address","Contact Address","Misc. Details 1","LEC & Misc. 2","Misc. Details 2","Documents","Review"];
-/* Step 6 holds LEC Details and Miscellaneous Details 2 together, so step 7 is never shown. JVS has neither (6 hidden too). */
-const hiddenStep=i=>i===7||(isA()&&i===6);
+const STEP_SHORT=["eKYC","Application","Personal Details","Connection Address","Contact Address","Supply & Building","","","Documents","Review"];
+/* Steps 6 (LEC Details) and 7 (Miscellaneous Details 2) are removed and never shown */
+const hiddenStep=i=>i===6||i===7;
 const visSteps=()=>STEP_NAMES.map((_,i)=>i).filter(i=>!hiddenStep(i));
 const stepPos=i=>visSteps().indexOf(i);
 const SEC_APP=1, SEC_APPL=2, SEC_LOC=3, SEC_CONTACT=4, SEC_MISC=5, SEC_DOCS=8, SEC_REVIEW=9;
@@ -660,7 +663,7 @@ const SEC_APP=1, SEC_APPL=2, SEC_LOC=3, SEC_CONTACT=4, SEC_MISC=5, SEC_DOCS=8, S
 const NOSAVE=["aadhaar","otp"];
 let S=fresh();
 function fresh(){return{ekyc:null,ekycOpen:false,otpSent:false,otpUntil:0,appType:"",mcKind:"",term:"",tempDetails:null,tempSkipped:false,holder:"Personal",
-  f:{billing:"Postpaid",phType:"Mobile",taxPayer:"NO",licObtained:"NO",boardInst:"NO",powerGen:"NO",c_country:"India",c_state:"Karnataka"},phones:[],conns:[{type:"",load:"",phase:"",volt:"",count:""}],primary:0,
+  f:{billing:"Postpaid",phType:"Mobile",areaV:2,c_country:"India",c_state:"Karnataka"},phones:[],conns:[{type:"",load:"",phase:"",volt:"",count:""}],primary:0,
   step:0,done:[],editing:[],closed:[],submitted:null}}
 const files={}, docErr={};
 const UI={info:""}; /* screen-only state (not saved): which eligibility panel is open */
@@ -698,7 +701,7 @@ function normalize(){
   if(S.appType&&!S.f.meters)S.f.meters=S.appType==="MCMSB"?String(Math.max(2,connTotal())):"1";
   if(isA()&&S.term==="Temporary")S.term="Permanent"; /* JVS is never Temporary */
   if(S.appType==="HT"){S.f.phase="Three Phase";if(S.f.volt&&!HT_VOLTS.includes(S.f.volt))delete S.f.volt;}
-  syncLoadIn();splitFloors();fixPsr();
+  areasToSqft();splitFloors();fixPsr();syncLoadIn();
   if(S.f.phoneAuto==="ekyc")S.f.phoneAuto=""; /* eKYC fills only the name: a phone from an older draft stays, but can be changed */
   if(S.f.phoneAuto===undefined&&S.f.phone)S.f.phoneAuto=S.tempDetails&&S.f.phone===S.tempDetails["Phone Number"]?"temp":"";
 }
@@ -708,6 +711,161 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const F=(k,label,type,o={})=>({k,label,type,...o});
 const val=d=>typeof d==="function"?d():d;
 const opt=(list,v,lab=LABEL)=>`<option value="">Select</option>`+list.map(o=>`<option value="${esc(o)}" ${o===v?"selected":""}>${esc(lab(o))}</option>`).join("");
+
+/* ---------- Kannada / English ----------
+   The form is written in English; in Kannada mode every text put on the page is looked up here and replaced on screen.
+   Saved data, and the PDF, stay in English. TRANSLATIONS ARE A DRAFT: have BESCOM approve them, the legal texts above all. */
+const LANG_KEY="nc-v2-lang";
+let LANG="en";try{if(localStorage.getItem(LANG_KEY)==="kn")LANG="kn";}catch(e){}
+const KN={
+/* header, steps, buttons */
+"Application for New Connection":"ಹೊಸ ವಿದ್ಯುತ್ ಸಂಪರ್ಕಕ್ಕಾಗಿ ಅರ್ಜಿ","Start over":"ಮೊದಲಿನಿಂದ ಪ್ರಾರಂಭಿಸಿ","Draft restored":"ಕರಡು ಮರುಪಡೆಯಲಾಗಿದೆ","JVS":"ಜೆವಿಎಸ್","Other":"ಇತರೆ",
+"eKYC":"ಇ-ಕೆವೈಸಿ","Application":"ಅರ್ಜಿ","Application Details":"ಅರ್ಜಿಯ ವಿವರಗಳು","Personal Details":"ವೈಯಕ್ತಿಕ ವಿವರಗಳು","Connection Address":"ಸಂಪರ್ಕದ ವಿಳಾಸ","Contact Address":"ಸಂಪರ್ಕಿಸುವ ವಿಳಾಸ","Power Supply & Building Details":"ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಮತ್ತು ಕಟ್ಟಡದ ವಿವರಗಳು","Supply & Building":"ಪೂರೈಕೆ ಮತ್ತು ಕಟ್ಟಡ","Document Upload":"ದಾಖಲೆಗಳ ಅಪ್‌ಲೋಡ್","Documents":"ದಾಖಲೆಗಳು","Review & Submit":"ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಸಲ್ಲಿಸಿ","Review":"ಪರಿಶೀಲನೆ",
+"Complete":"ಪೂರ್ಣ","Incomplete":"ಅಪೂರ್ಣ","Back":"ಹಿಂದೆ","← Back":"← ಹಿಂದೆ","Save Draft":"ಕರಡು ಉಳಿಸಿ","Save & Next →":"ಉಳಿಸಿ, ಮುಂದೆ →","Submit":"ಸಲ್ಲಿಸಿ","Edit":"ತಿದ್ದಿ","Cancel":"ರದ್ದುಮಾಡಿ","Close":"ಮುಚ್ಚಿ","Remove":"ತೆಗೆದುಹಾಕಿ","View":"ನೋಡಿ","Delete":"ಅಳಿಸಿ","Select":"ಆಯ್ಕೆಮಾಡಿ","Yes":"ಹೌದು","No":"ಇಲ್ಲ","Search":"ಹುಡುಕಿ","sample options":"ಮಾದರಿ ಆಯ್ಕೆಗಳು","sample text":"ಮಾದರಿ ಪಠ್ಯ","sample data":"ಮಾದರಿ ಮಾಹಿತಿ","sample stock data":"ಮಾದರಿ ದಾಸ್ತಾನು","sample rates":"ಮಾದರಿ ದರಗಳು","sample":"ಮಾದರಿ","demo":"ಡೆಮೊ","More information":"ಹೆಚ್ಚಿನ ಮಾಹಿತಿ","Application steps":"ಅರ್ಜಿಯ ಹಂತಗಳು","Application form":"ಅರ್ಜಿ ನಮೂನೆ","The document does not list these options":"ಈ ಆಯ್ಕೆಗಳು ದಾಖಲೆಯಲ್ಲಿಲ್ಲ",
+"Your entries are saved automatically as you fill them in.":"ನೀವು ಭರ್ತಿ ಮಾಡಿದಂತೆ ವಿವರಗಳು ತಾನಾಗಿಯೇ ಉಳಿಯುತ್ತವೆ.","Uploaded documents are not kept in the draft; attach them again when you return.":"ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ದಾಖಲೆಗಳು ಕರಡಿನಲ್ಲಿ ಉಳಿಯುವುದಿಲ್ಲ; ಮರಳಿ ಬಂದಾಗ ಮತ್ತೆ ಲಗತ್ತಿಸಿ.","Clear this application and start over?":"ಈ ಅರ್ಜಿಯನ್ನು ಅಳಿಸಿ ಮೊದಲಿನಿಂದ ಪ್ರಾರಂಭಿಸಬೇಕೇ?",
+"Demo mode":"ಡೆಮೊ ಮೋಡ್","Demo data":"ಡೆಮೊ ಮಾಹಿತಿ","Fill the whole form with test data:":"ಪರೀಕ್ಷಾ ಮಾಹಿತಿಯಿಂದ ಇಡೀ ನಮೂನೆಯನ್ನು ಭರ್ತಿ ಮಾಡಿ:","Domestic LT1":"ಗೃಹ ಬಳಕೆ LT1","Commercial LT3":"ವಾಣಿಜ್ಯ LT3","Industrial LT5":"ಕೈಗಾರಿಕೆ LT5","EVC Station LT6C":"ಇವಿ ಚಾರ್ಜಿಂಗ್ LT6C","4 connections":"4 ಸಂಪರ್ಕಗಳು","3 connections":"3 ಸಂಪರ್ಕಗಳು","Errors case":"ದೋಷಗಳ ಉದಾಹರಣೆ",
+/* eKYC */
+"Documents required":"ಅಗತ್ಯ ದಾಖಲೆಗಳು","Show the list":"ಪಟ್ಟಿ ತೋರಿಸಿ","Hide":"ಮರೆಮಾಡಿ","Show":"ತೋರಿಸಿ","Keep these ready before you start. Allowed types: JPG, PDF, BMP, TIF, GIF. Maximum total size: 4 MB.":"ಪ್ರಾರಂಭಿಸುವ ಮೊದಲು ಇವುಗಳನ್ನು ಸಿದ್ಧವಾಗಿಟ್ಟುಕೊಳ್ಳಿ. ಅನುಮತಿಸಿದ ಪ್ರಕಾರಗಳು: JPG, PDF, BMP, TIF, GIF. ಒಟ್ಟು ಗರಿಷ್ಠ ಗಾತ್ರ: 4 MB.",
+"Aadhaar Card":"ಆಧಾರ್ ಕಾರ್ಡ್","Photo copy of the Aadhaar card (front and back).":"ಆಧಾರ್ ಕಾರ್ಡ್‌ನ ನಕಲು ಪ್ರತಿ (ಮುಂಭಾಗ ಮತ್ತು ಹಿಂಭಾಗ).","Identity Proof":"ಗುರುತಿನ ಪುರಾವೆ","Photo copy of PAN Card / Driving License / Passport / Voter ID.":"ಪ್ಯಾನ್ ಕಾರ್ಡ್ / ಚಾಲನಾ ಪರವಾನಗಿ / ಪಾಸ್‌ಪೋರ್ಟ್ / ಮತದಾರರ ಗುರುತಿನ ಚೀಟಿಯ ನಕಲು ಪ್ರತಿ.","Upload Aadhaar in the Aadhaar Card row above.":"ಆಧಾರ್ ಅನ್ನು ಮೇಲಿನ ಆಧಾರ್ ಕಾರ್ಡ್ ಸಾಲಿನಲ್ಲಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.","Proof of Ownership":"ಮಾಲೀಕತ್ವದ ಪುರಾವೆ","Photo copy of the Sales deed, Khata certificate, Tax paid certificate.":"ಕ್ರಯಪತ್ರ, ಖಾತಾ ಪ್ರಮಾಣಪತ್ರ, ತೆರಿಗೆ ಪಾವತಿ ಪ್ರಮಾಣಪತ್ರದ ನಕಲು ಪ್ರತಿ.","Geo-Tagged Building/Site photo":"ಜಿಯೋ-ಟ್ಯಾಗ್ ಮಾಡಿದ ಕಟ್ಟಡ/ನಿವೇಶನದ ಫೋಟೋ","Full building photo along with LAT LONG.":"ಅಕ್ಷಾಂಶ-ರೇಖಾಂಶ ಸಹಿತ ಸಂಪೂರ್ಣ ಕಟ್ಟಡದ ಫೋಟೋ.","Completion-cum test report with wiring diagram":"ವೈರಿಂಗ್ ನಕ್ಷೆ ಸಹಿತ ಪೂರ್ಣಗೊಳಿಸುವಿಕೆ-ಹಾಗೂ-ಪರೀಕ್ಷಾ ವರದಿ","Upload the completion-cum test report along with the wiring diagram.":"ವೈರಿಂಗ್ ನಕ್ಷೆಯೊಂದಿಗೆ ಪೂರ್ಣಗೊಳಿಸುವಿಕೆ-ಹಾಗೂ-ಪರೀಕ್ಷಾ ವರದಿಯನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.",
+"As per the CEA (Measures relating to Safety and Electric Supply) Regulations, 2023 (GoK notification), the owner can self-certify LT installations up to 150 kW (below 650 V) before the supply starts, or before it restarts after a shutdown of more than 6 months. Upload the completion-cum-test report with the wiring diagram.":"ಸಿಇಎ (ಸುರಕ್ಷತೆ ಮತ್ತು ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಕ್ರಮಗಳು) ನಿಯಮಗಳು, 2023 (ಕರ್ನಾಟಕ ಸರ್ಕಾರದ ಅಧಿಸೂಚನೆ) ಪ್ರಕಾರ, 150 kW ವರೆಗಿನ (650 V ಗಿಂತ ಕಡಿಮೆ) LT ಸ್ಥಾಪನೆಗಳನ್ನು ಪೂರೈಕೆ ಆರಂಭವಾಗುವ ಮೊದಲು, ಅಥವಾ 6 ತಿಂಗಳಿಗಿಂತ ಹೆಚ್ಚು ಕಾಲ ಸ್ಥಗಿತಗೊಂಡ ನಂತರ ಪುನರಾರಂಭಿಸುವ ಮೊದಲು, ಮಾಲೀಕರೇ ಸ್ವಯಂ-ಪ್ರಮಾಣೀಕರಿಸಬಹುದು. ವೈರಿಂಗ್ ನಕ್ಷೆ ಸಹಿತ ವರದಿಯನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.",
+"Alternative of PTID":"ಪಿಟಿಐಡಿಗೆ ಪರ್ಯಾಯ","Alternative of PTID document":"ಪಿಟಿಐಡಿಗೆ ಪರ್ಯಾಯ ದಾಖಲೆ","(only for BBMP premises without a Property Tax ID)":"(ಆಸ್ತಿ ತೆರಿಗೆ ಐಡಿ ಇಲ್ಲದ ಬಿಬಿಎಂಪಿ ಆವರಣಗಳಿಗೆ ಮಾತ್ರ)","Authorization by BBMP, other Govt. agency authorization, or registered sale deed.":"ಬಿಬಿಎಂಪಿಯ ಅನುಮತಿ, ಇತರ ಸರ್ಕಾರಿ ಸಂಸ್ಥೆಯ ಅನುಮತಿ, ಅಥವಾ ನೋಂದಾಯಿತ ಕ್ರಯಪತ್ರ.","Download User Manual / Guide (PDF)":"ಬಳಕೆದಾರರ ಕೈಪಿಡಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ (PDF)","Demo file":"ಡೆಮೊ ಕಡತ",
+"eKYC Verification Completed":"ಇ-ಕೆವೈಸಿ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಂಡಿದೆ","Verified By":"ಪರಿಶೀಲಿಸಲ್ಪಟ್ಟವರು","Date & Time":"ದಿನಾಂಕ ಮತ್ತು ಸಮಯ","Verify your identity with Aadhaar e-KYC to start the application. Your name is filled in from e-KYC.":"ಅರ್ಜಿ ಪ್ರಾರಂಭಿಸಲು ಆಧಾರ್ ಇ-ಕೆವೈಸಿ ಮೂಲಕ ನಿಮ್ಮ ಗುರುತನ್ನು ದೃಢೀಕರಿಸಿ. ನಿಮ್ಮ ಹೆಸರನ್ನು ಇ-ಕೆವೈಸಿಯಿಂದ ಭರ್ತಿ ಮಾಡಲಾಗುತ್ತದೆ.","Verify Identity":"ಗುರುತು ದೃಢೀಕರಿಸಿ","e-KYC Service":"ಇ-ಕೆವೈಸಿ ಸೇವೆ","Department":"ಇಲಾಖೆ","Purpose":"ಉದ್ದೇಶ","Usage of digital platforms to ensure good governance":"ಉತ್ತಮ ಆಡಳಿತಕ್ಕಾಗಿ ಡಿಜಿಟಲ್ ವೇದಿಕೆಗಳ ಬಳಕೆ","Aadhaar Number":"ಆಧಾರ್ ಸಂಖ್ಯೆ","12-digit Aadhaar number":"12 ಅಂಕಿಗಳ ಆಧಾರ್ ಸಂಖ್ಯೆ","I consent":"ನಾನು ಸಮ್ಮತಿಸುತ್ತೇನೆ:","to share my Aadhaar details for e-KYC or Yes/No authentication with UIDAI.":"ಇ-ಕೆವೈಸಿ ಅಥವಾ ಹೌದು/ಇಲ್ಲ ದೃಢೀಕರಣಕ್ಕಾಗಿ ನನ್ನ ಆಧಾರ್ ವಿವರಗಳನ್ನು ಯುಐಡಿಎಐ ಜೊತೆ ಹಂಚಿಕೊಳ್ಳಲು.","Listen to consent":"ಸಮ್ಮತಿಯನ್ನು ಆಲಿಸಿ","Choose Mode of Authentication":"ದೃಢೀಕರಣ ವಿಧಾನವನ್ನು ಆಯ್ಕೆಮಾಡಿ","OTP":"ಒಟಿಪಿ","Face Capture":"ಮುಖ ಸೆರೆಹಿಡಿಯುವಿಕೆ","Fingerprint Capture":"ಬೆರಳಚ್ಚು ಸೆರೆಹಿಡಿಯುವಿಕೆ","Iris Capture":"ಕಣ್ಣಿನ ಪಾಪೆ ಸೆರೆಹಿಡಿಯುವಿಕೆ","Send OTP":"ಒಟಿಪಿ ಕಳುಹಿಸಿ","Resend OTP":"ಒಟಿಪಿ ಮತ್ತೆ ಕಳುಹಿಸಿ","Enter OTP":"ಒಟಿಪಿ ನಮೂದಿಸಿ","6-digit OTP":"6 ಅಂಕಿಗಳ ಒಟಿಪಿ","Sent to the mobile number linked with Aadhaar. Demo: any 6 digits work.":"ಆಧಾರ್‌ಗೆ ಜೋಡಿಸಿದ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗೆ ಕಳುಹಿಸಲಾಗಿದೆ. ಡೆಮೊ: ಯಾವುದೇ 6 ಅಂಕಿಗಳು ಸಾಕು.","Connect a registered biometric device, then capture.":"ನೋಂದಾಯಿತ ಬಯೋಮೆಟ್ರಿಕ್ ಸಾಧನವನ್ನು ಜೋಡಿಸಿ, ನಂತರ ಸೆರೆಹಿಡಿಯಿರಿ.","Capture":"ಸೆರೆಹಿಡಿಯಿರಿ","Captured":"ಸೆರೆಹಿಡಿಯಲಾಗಿದೆ","Capturing…":"ಸೆರೆಹಿಡಿಯಲಾಗುತ್ತಿದೆ…","I have read and agree to the Terms and Conditions for Account Registration":"ಖಾತೆ ನೋಂದಣಿಯ ನಿಯಮ ಮತ್ತು ಷರತ್ತುಗಳನ್ನು ನಾನು ಓದಿದ್ದೇನೆ ಮತ್ತು ಒಪ್ಪುತ್ತೇನೆ","Eligibility and Terms and Conditions":"ಅರ್ಹತೆ ಹಾಗೂ ನಿಯಮ ಮತ್ತು ಷರತ್ತುಗಳು","Eligibility for New Connection":"ಹೊಸ ಸಂಪರ್ಕಕ್ಕೆ ಅರ್ಹತೆ","Audio is not supported in this browser.":"ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಸೌಲಭ್ಯವಿಲ್ಲ.",
+/* application details */
+"Number of meter connections required":"ಅಗತ್ಯವಿರುವ ಮೀಟರ್ ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ","More than one meter: Multiple Connection is chosen.":"ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಮೀಟರ್: ಬಹು ಸಂಪರ್ಕ ಆಯ್ಕೆಯಾಗಿದೆ.","One meter: Single Connection is chosen.":"ಒಂದು ಮೀಟರ್: ಏಕ ಸಂಪರ್ಕ ಆಯ್ಕೆಯಾಗಿದೆ.","1 meter = Single Connection; 2 or more = Multiple Connection.":"1 ಮೀಟರ್ = ಏಕ ಸಂಪರ್ಕ; 2 ಅಥವಾ ಹೆಚ್ಚು = ಬಹು ಸಂಪರ್ಕ.","Two or more meters: Multiple Connection, and MC/MSB is chosen.":"ಎರಡು ಅಥವಾ ಹೆಚ್ಚು ಮೀಟರ್: ಬಹು ಸಂಪರ್ಕ; MC/MSB ಆಯ್ಕೆಯಾಗಿದೆ.","One meter: Single Connection. Choose LT or HT/EHT below.":"ಒಂದು ಮೀಟರ್: ಏಕ ಸಂಪರ್ಕ. ಕೆಳಗೆ LT ಅಥವಾ HT/EHT ಆಯ್ಕೆಮಾಡಿ.","1 meter = Single Connection (LT or HT/EHT); 2 or more = Multiple Connection (MC/MSB).":"1 ಮೀಟರ್ = ಏಕ ಸಂಪರ್ಕ (LT ಅಥವಾ HT/EHT); 2 ಅಥವಾ ಹೆಚ್ಚು = ಬಹು ಸಂಪರ್ಕ (MC/MSB).",
+"Single Connection":"ಏಕ ಸಂಪರ್ಕ","Multiple Connection":"ಬಹು ಸಂಪರ್ಕ","Single Connection / Multiple Connection":"ಏಕ ಸಂಪರ್ಕ / ಬಹು ಸಂಪರ್ಕ","Single Connection or Multiple Connection":"ಏಕ ಸಂಪರ್ಕ ಅಥವಾ ಬಹು ಸಂಪರ್ಕ","One meter connection.":"ಒಂದು ಮೀಟರ್ ಸಂಪರ್ಕ.","Two or more meter connections.":"ಎರಡು ಅಥವಾ ಹೆಚ್ಚು ಮೀಟರ್ ಸಂಪರ್ಕಗಳು.","One meter connection: LT or HT/EHT.":"ಒಂದು ಮೀಟರ್ ಸಂಪರ್ಕ: LT ಅಥವಾ HT/EHT.","Two or more meter connections: MC/MSB.":"ಎರಡು ಅಥವಾ ಹೆಚ್ಚು ಮೀಟರ್ ಸಂಪರ್ಕಗಳು: MC/MSB.",
+"Applicable for:":"ಯಾರಿಗೆ ಅನ್ವಯ:","Applicable for":"ಯಾರಿಗೆ ಅನ್ವಯ","Selected":"ಆಯ್ಕೆಯಾಗಿದೆ","For 1 meter":"1 ಮೀಟರ್‌ಗೆ","For 2 or more meters":"2 ಅಥವಾ ಹೆಚ್ಚು ಮೀಟರ್‌ಗಳಿಗೆ","For 1 meter only":"1 ಮೀಟರ್‌ಗೆ ಮಾತ್ರ","Choose the count first":"ಮೊದಲು ಸಂಖ್ಯೆ ಆಯ್ಕೆಮಾಡಿ","Choose":"ಆಯ್ಕೆಮಾಡಿ","Application type":"ಅರ್ಜಿಯ ವಿಧ","Low Tension":"ಕಡಿಮೆ ಒತ್ತಡ","High / Extra High Tension":"ಅಧಿಕ / ಅತ್ಯಧಿಕ ಒತ್ತಡ","Multi-Connections / Multi-Storey Building":"ಬಹು ಸಂಪರ್ಕ / ಬಹುಮಹಡಿ ಕಟ್ಟಡ","One meter connection":"ಒಂದು ಮೀಟರ್ ಸಂಪರ್ಕ","More than one connection":"ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಸಂಪರ್ಕ","LT – Low Tension":"LT – ಕಡಿಮೆ ಒತ್ತಡ","HT/EHT – High Tension":"HT/EHT – ಅಧಿಕ ಒತ್ತಡ","MC/MSB – Multi-Connections / Multi-Storey Building":"MC/MSB – ಬಹು ಸಂಪರ್ಕ / ಬಹುಮಹಡಿ ಕಟ್ಟಡ",
+"Best for":"ಯಾರಿಗೆ ಸೂಕ್ತ","Load":"ಲೋಡ್","Supply":"ಪೂರೈಕೆ","Connection term":"ಸಂಪರ್ಕದ ಅವಧಿ","Homes, shops, offices and small workshops":"ಮನೆಗಳು, ಅಂಗಡಿಗಳು, ಕಚೇರಿಗಳು ಮತ್ತು ಸಣ್ಣ ಕಾರ್ಯಾಗಾರಗಳು","Up to 150 kW (Note: for temporary connection upto 50kw/67hP)":"150 kW ವರೆಗೆ (ಸೂಚನೆ: ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕಕ್ಕೆ 50 kW / 67 HP ವರೆಗೆ)","230 V single phase or 440 V three phase":"230 V ಸಿಂಗಲ್ ಫೇಸ್ ಅಥವಾ 440 V ತ್ರೀ ಫೇಸ್","Temporary or Permanent":"ತಾತ್ಕಾಲಿಕ ಅಥವಾ ಶಾಶ್ವತ","Large industries, hospitals, campuses and commercial complexes":"ದೊಡ್ಡ ಕೈಗಾರಿಕೆಗಳು, ಆಸ್ಪತ್ರೆಗಳು, ಕ್ಯಾಂಪಸ್‌ಗಳು ಮತ್ತು ವಾಣಿಜ್ಯ ಸಂಕೀರ್ಣಗಳು","Minimum 25kVA & above":"ಕನಿಷ್ಠ 25 kVA ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು","11 kV and above":"11 kV ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು","MC: multiple connections. MSB: multi-storey buildings needing several connections":"MC: ಬಹು ಸಂಪರ್ಕಗಳು. MSB: ಹಲವು ಸಂಪರ್ಕಗಳ ಅಗತ್ಯವಿರುವ ಬಹುಮಹಡಿ ಕಟ್ಟಡಗಳು","Entered per connection":"ಪ್ರತಿ ಸಂಪರ್ಕಕ್ಕೆ ನಮೂದಿಸಲಾಗುತ್ತದೆ","As per each connection":"ಪ್ರತಿ ಸಂಪರ್ಕದ ಪ್ರಕಾರ","Permanent only":"ಶಾಶ್ವತ ಮಾತ್ರ","One connection: LT1 Domestic or LT3 Commercial":"ಒಂದು ಸಂಪರ್ಕ: LT1 ಗೃಹ ಬಳಕೆ ಅಥವಾ LT3 ವಾಣಿಜ್ಯ","Below 18 kW":"18 kW ಗಿಂತ ಕಡಿಮೆ","Several connections in one building: LT1 Domestic or LT3 Commercial":"ಒಂದೇ ಕಟ್ಟಡದಲ್ಲಿ ಹಲವು ಸಂಪರ್ಕಗಳು: LT1 ಗೃಹ ಬಳಕೆ ಅಥವಾ LT3 ವಾಣಿಜ್ಯ","Entered per connection; total below 18 kW":"ಪ್ರತಿ ಸಂಪರ್ಕಕ್ಕೆ ನಮೂದಿಸಲಾಗುತ್ತದೆ; ಒಟ್ಟು 18 kW ಗಿಂತ ಕಡಿಮೆ",
+"Temporary":"ತಾತ್ಕಾಲಿಕ","Permanent":"ಶಾಶ್ವತ","Temporary / Permanent":"ತಾತ್ಕಾಲಿಕ / ಶಾಶ್ವತ","Business":"ವ್ಯಾಪಾರ","Personal":"ವೈಯಕ್ತಿಕ","Business / Personal":"ವ್ಯಾಪಾರ / ವೈಯಕ್ತಿಕ","Business or Personal":"ವ್ಯಾಪಾರ ಅಥವಾ ವೈಯಕ್ತಿಕ","Select Business or Personal":"ವ್ಯಾಪಾರ ಅಥವಾ ವೈಯಕ್ತಿಕ ಆಯ್ಕೆಮಾಡಿ","For a company, firm, trust or other organisation.":"ಕಂಪನಿ, ಸಂಸ್ಥೆ, ಟ್ರಸ್ಟ್ ಅಥವಾ ಇತರ ಸಂಘಟನೆಗೆ.","For an individual applicant.":"ವೈಯಕ್ತಿಕ ಅರ್ಜಿದಾರರಿಗೆ.","Connection Type":"ಸಂಪರ್ಕದ ವಿಧ","Connection type":"ಸಂಪರ್ಕದ ವಿಧ","Select Connection Permanent or Temporary":"ಶಾಶ್ವತ ಅಥವಾ ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕ ಆಯ್ಕೆಮಾಡಿ","For a limited period. Only HT5 (above 67 HP) is available.":"ಸೀಮಿತ ಅವಧಿಗೆ. HT5 (67 HP ಗಿಂತ ಹೆಚ್ಚು) ಮಾತ್ರ ಲಭ್ಯ.","For a limited period, such as construction or events. Only LT7 is available.":"ನಿರ್ಮಾಣ ಅಥವಾ ಕಾರ್ಯಕ್ರಮಗಳಂತಹ ಸೀಮಿತ ಅವಧಿಗೆ. LT7 ಮಾತ್ರ ಲಭ್ಯ.","Long-term supply for the premises.":"ಆವರಣಕ್ಕೆ ದೀರ್ಘಾವಧಿಯ ಪೂರೈಕೆ.","MC/MSB applications are always Permanent.":"MC/MSB ಅರ್ಜಿಗಳು ಯಾವಾಗಲೂ ಶಾಶ್ವತ.","Details fetched from the Temporary Account.":"ತಾತ್ಕಾಲಿಕ ಖಾತೆಯಿಂದ ವಿವರಗಳನ್ನು ಪಡೆಯಲಾಗಿದೆ.","No Temporary Account Id: applying for a Permanent connection.":"ತಾತ್ಕಾಲಿಕ ಖಾತೆ ಐಡಿ ಇಲ್ಲ: ಶಾಶ್ವತ ಸಂಪರ್ಕಕ್ಕೆ ಅರ್ಜಿ.",
+"Provide Temporary Account Id":"ತಾತ್ಕಾಲಿಕ ಖಾತೆ ಐಡಿ ನೀಡಿ","Temporary Account Id":"ತಾತ್ಕಾಲಿಕ ಖಾತೆ ಐಡಿ","Get Details":"ವಿವರ ಪಡೆಯಿರಿ","Skip":"ಬಿಟ್ಟುಬಿಡಿ","Skipped":"ಬಿಟ್ಟುಬಿಡಲಾಗಿದೆ","Account Id":"ಖಾತೆ ಐಡಿ","Name":"ಹೆಸರು","Connection":"ಸಂಪರ್ಕ","Status":"ಸ್ಥಿತಿ","Active":"ಸಕ್ರಿಯ","Temporary - LT7":"ತಾತ್ಕಾಲಿಕ - LT7","Temporary - HT5":"ತಾತ್ಕಾಲಿಕ - HT5","If you already have a temporary connection, enter its ID to bring its details across. Otherwise, skip.":"ನಿಮಗೆ ಈಗಾಗಲೇ ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕವಿದ್ದರೆ, ವಿವರಗಳನ್ನು ಪಡೆಯಲು ಅದರ ಐಡಿ ನಮೂದಿಸಿ. ಇಲ್ಲದಿದ್ದರೆ ಬಿಟ್ಟುಬಿಡಿ.","If there is a temporary connection, enter its ID and select Get Details to bring its details across. Otherwise, select Skip.":"ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕವಿದ್ದರೆ, ಅದರ ಐಡಿ ನಮೂದಿಸಿ ‘ವಿವರ ಪಡೆಯಿರಿ’ ಆಯ್ಕೆಮಾಡಿ. ಇಲ್ಲದಿದ್ದರೆ ‘ಬಿಟ್ಟುಬಿಡಿ’ ಆಯ್ಕೆಮಾಡಿ.","If you have a temporary connection, enter its Temporary Account Id and select Get Details: its details are filled in. Otherwise select Skip. Either way the application is for a Permanent connection: JVS applications are never Temporary.":"ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕವಿದ್ದರೆ, ಅದರ ಖಾತೆ ಐಡಿ ನಮೂದಿಸಿ ‘ವಿವರ ಪಡೆಯಿರಿ’ ಆಯ್ಕೆಮಾಡಿ: ವಿವರಗಳು ಭರ್ತಿಯಾಗುತ್ತವೆ. ಇಲ್ಲದಿದ್ದರೆ ‘ಬಿಟ್ಟುಬಿಡಿ’ ಆಯ್ಕೆಮಾಡಿ. ಎರಡೂ ಸಂದರ್ಭದಲ್ಲಿ ಅರ್ಜಿ ಶಾಶ್ವತ ಸಂಪರ್ಕಕ್ಕೇ: ಜೆವಿಎಸ್ ಅರ್ಜಿಗಳು ಎಂದಿಗೂ ತಾತ್ಕಾಲಿಕವಲ್ಲ.",
+"Confirm connection type":"ಸಂಪರ್ಕದ ವಿಧ ಖಚಿತಪಡಿಸಿ","Without a Temporary Account Id, this application will be submitted as a":"ತಾತ್ಕಾಲಿಕ ಖಾತೆ ಐಡಿ ಇಲ್ಲದೆ, ಈ ಅರ್ಜಿಯನ್ನು ಹೀಗೆ ಸಲ್ಲಿಸಲಾಗುತ್ತದೆ:","Permanent connection":"ಶಾಶ್ವತ ಸಂಪರ್ಕ","Temporary connection":"ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕ","Confirm Permanent & Next →":"ಶಾಶ್ವತ ಎಂದು ಖಚಿತಪಡಿಸಿ, ಮುಂದೆ →","Confirm Temporary & Next →":"ತಾತ್ಕಾಲಿಕ ಎಂದು ಖಚಿತಪಡಿಸಿ, ಮುಂದೆ →",
+/* personal */
+"Applicant Name":"ಅರ್ಜಿದಾರರ ಹೆಸರು","Filled from eKYC. It can't be changed.":"ಇ-ಕೆವೈಸಿಯಿಂದ ಭರ್ತಿಯಾಗಿದೆ. ಬದಲಾಯಿಸಲಾಗದು.","Company Name":"ಕಂಪನಿಯ ಹೆಸರು","Authorised Signatory":"ಅಧಿಕೃತ ಸಹಿದಾರರು","Gender":"ಲಿಂಗ","Male":"ಪುರುಷ","Female":"ಮಹಿಳೆ","Others":"ಇತರೆ","Email ID":"ಇಮೇಲ್ ಐಡಿ","Phone Type":"ಫೋನ್ ವಿಧ","Mobile":"ಮೊಬೈಲ್","LandLine":"ಸ್ಥಿರ ದೂರವಾಣಿ","Phone Number":"ಫೋನ್ ಸಂಖ್ಯೆ","Add another phone number":"ಇನ್ನೊಂದು ಫೋನ್ ಸಂಖ್ಯೆ ಸೇರಿಸಿ","ID Type":"ಗುರುತಿನ ಚೀಟಿಯ ವಿಧ","ID Number":"ಗುರುತಿನ ಚೀಟಿ ಸಂಖ್ಯೆ","Driving License Number":"ಚಾಲನಾ ಪರವಾನಗಿ ಸಂಖ್ಯೆ","PAN":"ಪ್ಯಾನ್","PASSPORT":"ಪಾಸ್‌ಪೋರ್ಟ್","TAN":"ಟ್ಯಾನ್","Voter's ID":"ಮತದಾರರ ಗುರುತಿನ ಚೀಟಿ","Choose the identity document you will upload as Identity Proof in Document Upload. The ID Number must match that document. Aadhaar is not listed, because it is already verified through eKYC.":"ದಾಖಲೆಗಳ ಅಪ್‌ಲೋಡ್‌ನಲ್ಲಿ ಗುರುತಿನ ಪುರಾವೆಯಾಗಿ ನೀಡುವ ದಾಖಲೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ. ಸಂಖ್ಯೆಯು ಆ ದಾಖಲೆಗೆ ಹೊಂದಿಕೆಯಾಗಬೇಕು. ಆಧಾರ್ ಅನ್ನು ಇ-ಕೆವೈಸಿ ಮೂಲಕ ಈಗಾಗಲೇ ಪರಿಶೀಲಿಸಿರುವುದರಿಂದ ಪಟ್ಟಿಯಲ್ಲಿಲ್ಲ.","Joint":"ಜಂಟಿ","Tick if the connection is in more than one name.":"ಸಂಪರ್ಕವು ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಹೆಸರಿನಲ್ಲಿದ್ದರೆ ಗುರುತು ಹಾಕಿ.","other's Name":"ಇತರರ ಹೆಸರು","For multiple names, use comma (,) to separate them. Do not enter the eKYC-completed name.":"ಹಲವು ಹೆಸರುಗಳಿದ್ದರೆ ಅಲ್ಪವಿರಾಮದಿಂದ (,) ಬೇರ್ಪಡಿಸಿ. ಇ-ಕೆವೈಸಿ ಆದ ಹೆಸರನ್ನು ನಮೂದಿಸಬೇಡಿ.","Joint holder's Phone Number":"ಜಂಟಿ ಸಂಪರ್ಕದಾರರ ಫೋನ್ ಸಂಖ್ಯೆ","Mobile, or landline with STD code.":"ಮೊಬೈಲ್, ಅಥವಾ ಎಸ್‌ಟಿಡಿ ಕೋಡ್ ಸಹಿತ ಸ್ಥಿರ ದೂರವಾಣಿ.","Verified":"ಪರಿಶೀಲಿಸಲಾಗಿದೆ","Verify":"ಪರಿಶೀಲಿಸಿ","Call me with OTP":"ಕರೆ ಮೂಲಕ ಒಟಿಪಿ ನೀಡಿ","Verify the phone number with OTP.":"ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ಒಟಿಪಿ ಮೂಲಕ ಪರಿಶೀಲಿಸಿ.","Verify the email ID with OTP.":"ಇಮೇಲ್ ಐಡಿಯನ್ನು ಒಟಿಪಿ ಮೂಲಕ ಪರಿಶೀಲಿಸಿ.","Demo: OTP":"ಡೆಮೊ: ಒಟಿಪಿ","from temporary account":"ತಾತ್ಕಾಲಿಕ ಖಾತೆಯಿಂದ","Filled in automatically":"ತಾನಾಗಿಯೇ ಭರ್ತಿಯಾಗಿದೆ",
+"Details fetched from Temporary Account":"ತಾತ್ಕಾಲಿಕ ಖಾತೆಯಿಂದ ಪಡೆದ ವಿವರಗಳು:",". You can change any of them, except the Applicant Name and Phone Number.":". ಅರ್ಜಿದಾರರ ಹೆಸರು ಮತ್ತು ಫೋನ್ ಸಂಖ್ಯೆ ಹೊರತುಪಡಿಸಿ ಯಾವುದನ್ನೂ ಬದಲಾಯಿಸಬಹುದು.","You can change the Contact Address even though the other details came from Temporary Account":"ಇತರ ವಿವರಗಳು ತಾತ್ಕಾಲಿಕ ಖಾತೆಯಿಂದ ಬಂದಿದ್ದರೂ ಸಂಪರ್ಕಿಸುವ ವಿಳಾಸವನ್ನು ಬದಲಾಯಿಸಬಹುದು:",
+/* connection address */
+"Connection location":"ಸಂಪರ್ಕದ ಸ್ಥಳ","Use your current location, or search for the place and choose it on the map. Latitude and Longitude are filled in, and the Sub Division and Section Office are found from them. If the Geo-Tagged Building/Site photo uploaded in Document Upload has a location, it is read from the photo.":"ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಸ್ಥಳವನ್ನು ಬಳಸಿ, ಅಥವಾ ಸ್ಥಳವನ್ನು ಹುಡುಕಿ ನಕ್ಷೆಯಲ್ಲಿ ಆಯ್ಕೆಮಾಡಿ. ಅಕ್ಷಾಂಶ ಮತ್ತು ರೇಖಾಂಶ ಭರ್ತಿಯಾಗುತ್ತವೆ, ಅವುಗಳಿಂದ ಉಪವಿಭಾಗ ಮತ್ತು ಶಾಖಾ ಕಚೇರಿಯನ್ನು ಗುರುತಿಸಲಾಗುತ್ತದೆ. ದಾಖಲೆಗಳ ಅಪ್‌ಲೋಡ್‌ನಲ್ಲಿನ ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋದಲ್ಲಿ ಸ್ಥಳದ ಮಾಹಿತಿ ಇದ್ದರೆ ಅದನ್ನು ಫೋಟೋದಿಂದ ಓದಲಾಗುತ್ತದೆ.","Use my current location":"ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ","Search/Choose on map":"ನಕ್ಷೆಯಲ್ಲಿ ಹುಡುಕಿ/ಆಯ್ಕೆಮಾಡಿ","Locating…":"ಸ್ಥಳ ಹುಡುಕಲಾಗುತ್ತಿದೆ…","Location is not available in this browser.":"ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಸ್ಥಳದ ಸೌಲಭ್ಯವಿಲ್ಲ.","Couldn't get your location. Enter it by hand.":"ನಿಮ್ಮ ಸ್ಥಳ ಪಡೆಯಲಾಗಲಿಲ್ಲ. ನೀವೇ ನಮೂದಿಸಿ.","Latitude":"ಅಕ್ಷಾಂಶ","Longitude":"ರೇಖಾಂಶ","Decimal or degrees; N/S allowed":"ದಶಮಾಂಶ ಅಥವಾ ಡಿಗ್ರಿ; N/S ಬಳಸಬಹುದು","Decimal or degrees; E/W allowed":"ದಶಮಾಂಶ ಅಥವಾ ಡಿಗ್ರಿ; E/W ಬಳಸಬಹುದು","From the geo-tagged photo":"ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋದಿಂದ","Sub Division Office":"ಉಪವಿಭಾಗ ಕಚೇರಿ","Sub Division":"ಉಪವಿಭಾಗ","Division":"ವಿಭಾಗ","Section Office":"ಶಾಖಾ ಕಚೇರಿ","SO No.":"ಶಾಖಾ ಕಚೇರಿ ಸಂ.","Division C (sample)":"ವಿಭಾಗ C (ಮಾದರಿ)","Division E (sample)":"ವಿಭಾಗ E (ಮಾದರಿ)","Fetched after Latitude / Longitude":"ಅಕ್ಷಾಂಶ / ರೇಖಾಂಶದ ನಂತರ ಬರುತ್ತದೆ","Fetched from Latitude / Longitude":"ಅಕ್ಷಾಂಶ / ರೇಖಾಂಶದಿಂದ ಪಡೆಯಲಾಗಿದೆ","Filled from the Sub Division":"ಉಪವಿಭಾಗದಿಂದ ಭರ್ತಿಯಾಗುತ್ತದೆ","Choose it here because the location is outside the mapped area.":"ಸ್ಥಳವು ನಕ್ಷೆ ಮಾಡಿದ ಪ್ರದೇಶದ ಹೊರಗಿರುವುದರಿಂದ ಇಲ್ಲಿ ಆಯ್ಕೆಮಾಡಿ.","Nearest Section Office to the location. Change it if it's wrong.":"ಸ್ಥಳಕ್ಕೆ ಹತ್ತಿರದ ಶಾಖಾ ಕಚೇರಿ. ತಪ್ಪಿದ್ದರೆ ಬದಲಾಯಿಸಿ.","Shown after the Sub Division is fetched.":"ಉಪವಿಭಾಗ ದೊರೆತ ನಂತರ ತೋರಿಸಲಾಗುತ್ತದೆ.","For verification with your Section Office":"ನಿಮ್ಮ ಶಾಖಾ ಕಚೇರಿಯಲ್ಲಿ ಪರಿಶೀಲನೆಗಾಗಿ","Quote the SO No. when you contact or visit the Section Office.":"ಶಾಖಾ ಕಚೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸುವಾಗ ಅಥವಾ ಭೇಟಿ ನೀಡುವಾಗ ಈ ಸಂಖ್ಯೆಯನ್ನು ತಿಳಿಸಿ.","Location read from the geo-tagged photo":"ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋದಿಂದ ಸ್ಥಳ ಓದಲಾಗಿದೆ",
+"This location is outside BESCOM's service area. A new connection can only be applied for inside BESCOM's area.":"ಈ ಸ್ಥಳವು ಬೆಸ್ಕಾಂ ಸೇವಾ ವ್ಯಾಪ್ತಿಯ ಹೊರಗಿದೆ. ಬೆಸ್ಕಾಂ ವ್ಯಾಪ್ತಿಯೊಳಗೆ ಮಾತ್ರ ಹೊಸ ಸಂಪರ್ಕಕ್ಕೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಬಹುದು.","This location is outside BESCOM's mapped area. Check the Latitude and Longitude, or choose the Sub Division and Section Office yourself.":"ಈ ಸ್ಥಳವು ಬೆಸ್ಕಾಂ ನಕ್ಷೆ ಮಾಡಿದ ಪ್ರದೇಶದ ಹೊರಗಿದೆ. ಅಕ್ಷಾಂಶ ಮತ್ತು ರೇಖಾಂಶ ಪರಿಶೀಲಿಸಿ, ಅಥವಾ ಉಪವಿಭಾಗ ಮತ್ತು ಶಾಖಾ ಕಚೇರಿಯನ್ನು ನೀವೇ ಆಯ್ಕೆಮಾಡಿ.",
+"Address line 1":"ವಿಳಾಸ ಸಾಲು 1","Address line 2":"ವಿಳಾಸ ಸಾಲು 2","House / building no., street":"ಮನೆ / ಕಟ್ಟಡ ಸಂಖ್ಯೆ, ರಸ್ತೆ","Area, landmark":"ಪ್ರದೇಶ, ಹೆಗ್ಗುರುತು","Pincode":"ಪಿನ್‌ಕೋಡ್","District":"ಜಿಲ್ಲೆ","Taluk":"ತಾಲ್ಲೂಕು","City":"ನಗರ","State":"ರಾಜ್ಯ","Country":"ದೇಶ","BESCOM districts only.":"ಬೆಸ್ಕಾಂ ಜಿಲ್ಲೆಗಳು ಮಾತ್ರ.","Choose the District first.":"ಮೊದಲು ಜಿಲ್ಲೆ ಆಯ್ಕೆಮಾಡಿ.","District and City filled from the pincode. Change them if wrong.":"ಪಿನ್‌ಕೋಡ್‌ನಿಂದ ಜಿಲ್ಲೆ ಮತ್ತು ನಗರ ಭರ್ತಿಯಾಗಿವೆ. ತಪ್ಪಿದ್ದರೆ ಬದಲಾಯಿಸಿ.","District and City are filled from the pincode.":"ಪಿನ್‌ಕೋಡ್‌ನಿಂದ ಜಿಲ್ಲೆ ಮತ್ತು ನಗರ ಭರ್ತಿಯಾಗುತ್ತವೆ.","District and City filled from the pincode. Change them if wrong. Only BESCOM areas are accepted.":"ಪಿನ್‌ಕೋಡ್‌ನಿಂದ ಜಿಲ್ಲೆ ಮತ್ತು ನಗರ ಭರ್ತಿಯಾಗಿವೆ. ತಪ್ಪಿದ್ದರೆ ಬದಲಾಯಿಸಿ. ಬೆಸ್ಕಾಂ ಪ್ರದೇಶಗಳು ಮಾತ್ರ.","District and City are filled from the pincode. Only BESCOM areas are accepted.":"ಪಿನ್‌ಕೋಡ್‌ನಿಂದ ಜಿಲ್ಲೆ ಮತ್ತು ನಗರ ಭರ್ತಿಯಾಗುತ್ತವೆ. ಬೆಸ್ಕಾಂ ಪ್ರದೇಶಗಳು ಮಾತ್ರ.","State / Province":"ರಾಜ್ಯ / ಪ್ರಾಂತ್ಯ","Postal Code":"ಅಂಚೆ ಕೋಡ್","Region / County":"ಪ್ರದೇಶ / ಕೌಂಟಿ","Taluk / Tehsil":"ತಾಲ್ಲೂಕು / ತೆಹಸಿಲ್","Copy Address Same As Above":"ಮೇಲಿನ ವಿಳಾಸವನ್ನೇ ಬಳಸಿ",
+"Is any electric pole or an existing BESCOM meter available within 30 meters?":"30 ಮೀಟರ್ ಒಳಗೆ ವಿದ್ಯುತ್ ಕಂಬ ಅಥವಾ ಈಗಿರುವ ಬೆಸ್ಕಾಂ ಮೀಟರ್ ಇದೆಯೇ?","Alternate Site Contact Number":"ಸ್ಥಳದ ಪರ್ಯಾಯ ಸಂಪರ್ಕ ಸಂಖ್ಯೆ","Person available at the site for field inspection.":"ಸ್ಥಳ ಪರಿಶೀಲನೆಗೆ ಸ್ಥಳದಲ್ಲಿ ಲಭ್ಯವಿರುವ ವ್ಯಕ್ತಿ.",
+"Connections":"ಸಂಪರ್ಕಗಳು","Connections — please select a primary connection":"ಸಂಪರ್ಕಗಳು — ಪ್ರಾಥಮಿಕ ಸಂಪರ್ಕವನ್ನು ಆಯ್ಕೆಮಾಡಿ","The primary connection is the main connection of the application. Its type sets the tariff: the Nature of Business/Activity options in Power Supply & Building Details follow it. Select Primary on one row. No. with same details is fixed at 1 for the primary connection; add another row for more connections with the same details.":"ಪ್ರಾಥಮಿಕ ಸಂಪರ್ಕವು ಅರ್ಜಿಯ ಮುಖ್ಯ ಸಂಪರ್ಕ. ಅದರ ಬಳಕೆಯಿಂದ ದರಪಟ್ಟಿ ನಿರ್ಧಾರವಾಗುತ್ತದೆ; ವ್ಯವಹಾರ/ಚಟುವಟಿಕೆಯ ಆಯ್ಕೆಗಳು ಅದನ್ನು ಅನುಸರಿಸುತ್ತವೆ. ಒಂದು ಸಾಲಿನಲ್ಲಿ ‘ಪ್ರಾಥಮಿಕ’ ಆಯ್ಕೆಮಾಡಿ. ಪ್ರಾಥಮಿಕ ಸಂಪರ್ಕಕ್ಕೆ ಸಂಖ್ಯೆ 1 ಎಂದು ನಿಗದಿಯಾಗಿದೆ; ಅದೇ ವಿವರಗಳ ಹೆಚ್ಚಿನ ಸಂಪರ್ಕಗಳಿಗೆ ಇನ್ನೊಂದು ಸಾಲು ಸೇರಿಸಿ.","Meter connections required:":"ಅಗತ್ಯ ಮೀಟರ್ ಸಂಪರ್ಕಗಳು:","· in the rows:":"· ಸಾಲುಗಳಲ್ಲಿ:","Primary":"ಪ್ರಾಥಮಿಕ","Phase":"ಫೇಸ್","Required Voltage":"ಅಗತ್ಯ ವೋಲ್ಟೇಜ್","No. of connections with same details":"ಅದೇ ವಿವರಗಳ ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ","Fixed at 1 for the primary":"ಪ್ರಾಥಮಿಕಕ್ಕೆ 1 ನಿಗದಿ","Fixed at 1 for the primary connection":"ಪ್ರಾಥಮಿಕ ಸಂಪರ್ಕಕ್ಕೆ 1 ನಿಗದಿ","From the phase":"ಫೇಸ್‌ನಿಂದ","+ Add connection":"+ ಸಂಪರ್ಕ ಸೇರಿಸಿ","Total Load":"ಒಟ್ಟು ಲೋಡ್","Total number of connections":"ಒಟ್ಟು ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ","Sum of the connection rows":"ಸಂಪರ್ಕ ಸಾಲುಗಳ ಮೊತ್ತ","Including connections with same details":"ಅದೇ ವಿವರಗಳ ಸಂಪರ್ಕಗಳೂ ಸೇರಿ","Load × no. of connections, for all rows":"ಲೋಡ್ × ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ, ಎಲ್ಲಾ ಸಾಲುಗಳಿಗೆ","Sum of the connection rows in Connection Address":"ಸಂಪರ್ಕದ ವಿಳಾಸದಲ್ಲಿನ ಸಾಲುಗಳ ಮೊತ್ತ",
+/* power supply */
+"Power Supply Required For":"ವಿದ್ಯುತ್ ಯಾವುದಕ್ಕಾಗಿ ಬೇಕು",
+"Supply to House (Domestic - LT1)":"ಮನೆಗೆ ಪೂರೈಕೆ (ಗೃಹ ಬಳಕೆ - LT1)","Education-LT1":"ಶಿಕ್ಷಣ - LT1","Educational Institutions - LT2":"ಶಿಕ್ಷಣ ಸಂಸ್ಥೆಗಳು - LT2","Village Panchayat-LT2(II-VP)":"ಗ್ರಾಮ ಪಂಚಾಯಿತಿ - LT2(II-VP)","Hospital-LT2":"ಆಸ್ಪತ್ರೆ - LT2","Commercial - LT3":"ವಾಣಿಜ್ಯ - LT3","LT3A(ii) (Village Panchayat) (DBT)":"LT3A(ii) (ಗ್ರಾಮ ಪಂಚಾಯಿತಿ) (DBT)","Diagnostic , Hotel and cinemas-LT3A":"ರೋಗನಿರ್ಣಯ, ಹೋಟೆಲ್ ಮತ್ತು ಚಿತ್ರಮಂದಿರಗಳು - LT3A","LT3A(ii) (Village Panchayat)":"LT3A(ii) (ಗ್ರಾಮ ಪಂಚಾಯಿತಿ)","Advertisement and Hoardings etc areldy present-LT3B":"ಈಗಾಗಲೇ ಇರುವ ಜಾಹೀರಾತು ಮತ್ತು ಹೋರ್ಡಿಂಗ್ ಇತ್ಯಾದಿ - LT3B","Agriculture Pumps load-LT4A":"ಕೃಷಿ ಪಂಪ್ ಲೋಡ್ - LT4A","Agricultural - IP sets LT4":"ಕೃಷಿ - ಐಪಿ ಸೆಟ್ LT4","Plantation,GrassFarms and Garden load more than 10HP-LT4B":"ತೋಟ, ಹುಲ್ಲುಗಾವಲು ಮತ್ತು ಉದ್ಯಾನ, 10 HP ಗಿಂತ ಹೆಚ್ಚು - LT4B","Coffe,Nurseries of forest,Grass farms,Tea plantations-LT4C":"ಕಾಫಿ, ಅರಣ್ಯ ನರ್ಸರಿ, ಹುಲ್ಲುಗಾವಲು, ಚಹಾ ತೋಟಗಳು - LT4C","Village Panchayat-LT5A(II-DBT)":"ಗ್ರಾಮ ಪಂಚಾಯಿತಿ - LT5A(II-DBT)","Village Panchayat-LT5A(II)":"ಗ್ರಾಮ ಪಂಚಾಯಿತಿ - LT5A(II)","Industrial - LT5":"ಕೈಗಾರಿಕೆ - LT5","Demand based tarrif-LT5DBT":"ಬೇಡಿಕೆ ಆಧಾರಿತ ದರಪಟ್ಟಿ - LT5DBT","Water Supply - LT6a":"ನೀರು ಸರಬರಾಜು - LT6a","EVC-Station-LT6C":"ಇವಿ ಚಾರ್ಜಿಂಗ್ ಕೇಂದ್ರ - LT6C","Electric Vehicle Charging - LT6C":"ವಿದ್ಯುತ್ ವಾಹನ ಚಾರ್ಜಿಂಗ್ - LT6C","Temporary - HT5 For Greater than 67 HP":"ತಾತ್ಕಾಲಿಕ - HT5, 67 HP ಗಿಂತ ಹೆಚ್ಚು",
+"Only Government Lift Irrigation schemes / societies-HT-7":"ಸರ್ಕಾರಿ ಏತ ನೀರಾವರಿ ಯೋಜನೆಗಳು / ಸಂಘಗಳು ಮಾತ್ರ - HT-7","Water Supply - HT1":"ನೀರು ಸರಬರಾಜು - HT1","Metropolitan Industries,Development Centres,Effluent treatment,BMRCL & Rail…":"ಮಹಾನಗರ ಕೈಗಾರಿಕೆಗಳು, ಅಭಿವೃದ್ಧಿ ಕೇಂದ್ರಗಳು, ತ್ಯಾಜ್ಯ ಸಂಸ್ಕರಣೆ, ಬಿಎಂಆರ್‌ಸಿಎಲ್ ಮತ್ತು ರೈಲು…","Industrial - HT2a":"ಕೈಗಾರಿಕೆ - HT2a","Commercial Complexes,Cinemas,Hotels,Air Port,Station,Banks & telecom-HT2…":"ವಾಣಿಜ್ಯ ಸಂಕೀರ್ಣ, ಚಿತ್ರಮಂದಿರ, ಹೋಟೆಲ್, ವಿಮಾನ ನಿಲ್ದಾಣ, ನಿಲ್ದಾಣ, ಬ್ಯಾಂಕ್ ಮತ್ತು ಟೆಲಿಕಾಂ - HT2…","HT Central Govt - HT2b":"HT ಕೇಂದ್ರ ಸರ್ಕಾರ - HT2b","Commercial - HT2b":"ವಾಣಿಜ್ಯ - HT2b","State Govt - HT2b":"ರಾಜ್ಯ ಸರ್ಕಾರ - HT2b","Hospitals - HT2C":"ಆಸ್ಪತ್ರೆಗಳು - HT2C","Applicable to Hospitals and Educational Institutions-HT-2C2":"ಆಸ್ಪತ್ರೆಗಳು ಮತ್ತು ಶಿಕ್ಷಣ ಸಂಸ್ಥೆಗಳಿಗೆ - HT-2C2","Government Hospitals,Charitable Institutions,Local bodies and Hostels-HT2CH…":"ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆ, ದತ್ತಿ ಸಂಸ್ಥೆ, ಸ್ಥಳೀಯ ಸಂಸ್ಥೆ ಮತ್ತು ವಿದ್ಯಾರ್ಥಿ ನಿಲಯಗಳು - HT2CH…","Hostels - HT2C":"ವಿದ್ಯಾರ್ಥಿ ನಿಲಯಗಳು - HT2C","Educational Institutions - HT2C":"ಶಿಕ್ಷಣ ಸಂಸ್ಥೆಗಳು - HT2C","Private - Lift Irrigation Schemes -HT3":"ಖಾಸಗಿ - ಏತ ನೀರಾವರಿ ಯೋಜನೆಗಳು - HT3","Residences,theatres,shopping,club and street lighting-HT-4":"ವಸತಿ, ರಂಗಮಂದಿರ, ಶಾಪಿಂಗ್, ಕ್ಲಬ್ ಮತ್ತು ಬೀದಿ ದೀಪ - HT-4","HT6-Irrigation and Agricultural Farms":"HT6 - ನೀರಾವರಿ ಮತ್ತು ಕೃಷಿ","Electric Vehicle Charging-HT":"ವಿದ್ಯುತ್ ವಾಹನ ಚಾರ್ಜಿಂಗ್ - HT","Domestic-LT1":"ಗೃಹ ಬಳಕೆ - LT1","Domestic - LT1":"ಗೃಹ ಬಳಕೆ - LT1",
+"Nature of Business/Activity":"ವ್ಯವಹಾರ/ಚಟುವಟಿಕೆಯ ಸ್ವರೂಪ","Type of Billing":"ಬಿಲ್ಲಿಂಗ್ ವಿಧ","Postpaid":"ಪೋಸ್ಟ್‌ಪೇಯ್ಡ್","Prepaid":"ಪ್ರೀಪೇಯ್ಡ್","PAN Number":"ಪ್ಯಾನ್ ಸಂಖ್ಯೆ","Premise Location":"ಆವರಣದ ಸ್ಥಳ","BBMP - Bruhat Bengaluru Mahanagara Palike":"ಬಿಬಿಎಂಪಿ - ಬೃಹತ್ ಬೆಂಗಳೂರು ಮಹಾನಗರ ಪಾಲಿಕೆ","BDA - Bengaluru Development Authority":"ಬಿಡಿಎ - ಬೆಂಗಳೂರು ಅಭಿವೃದ್ಧಿ ಪ್ರಾಧಿಕಾರ","Rural Local Body / Village / Gram Panchayat":"ಗ್ರಾಮೀಣ ಸ್ಥಳೀಯ ಸಂಸ್ಥೆ / ಗ್ರಾಮ / ಗ್ರಾಮ ಪಂಚಾಯಿತಿ","Urban Local Body (ULB) / CMC / TMC":"ನಗರ ಸ್ಥಳೀಯ ಸಂಸ್ಥೆ / ನಗರಸಭೆ / ಪುರಸಭೆ","Property Tax ID (SAS Application No.)":"ಆಸ್ತಿ ತೆರಿಗೆ ಐಡಿ (ಎಸ್‌ಎಎಸ್ ಅರ್ಜಿ ಸಂಖ್ಯೆ)","I do not have PTID":"ನನ್ನ ಬಳಿ ಪಿಟಿಐಡಿ ಇಲ್ಲ","Alternatives of PTID of BBMP":"ಬಿಬಿಎಂಪಿ ಪಿಟಿಐಡಿಗೆ ಪರ್ಯಾಯಗಳು","Upload document (Alternatives of PTID of BBMP)":"ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ (ಪಿಟಿಐಡಿಗೆ ಪರ್ಯಾಯ)","Authorization by BBMP (for Street Vendors. Etc.)":"ಬಿಬಿಎಂಪಿ ಅನುಮತಿ (ಬೀದಿ ವ್ಯಾಪಾರಿಗಳು ಇತ್ಯಾದಿ)","Any other Govt.Agency authorization":"ಇತರ ಯಾವುದೇ ಸರ್ಕಾರಿ ಸಂಸ್ಥೆಯ ಅನುಮತಿ","Registered Sale Deed Number and Date proving Ownership":"ಮಾಲೀಕತ್ವ ಸಾಬೀತುಪಡಿಸುವ ನೋಂದಾಯಿತ ಕ್ರಯಪತ್ರ ಸಂಖ್ಯೆ ಮತ್ತು ದಿನಾಂಕ",
+"Name of the Locality":"ಪ್ರದೇಶದ ಹೆಸರು","Government Scheme":"ಸರ್ಕಾರಿ ಯೋಜನೆ","Funding Agency":"ಧನಸಹಾಯ ಸಂಸ್ಥೆ","Sample option 1":"ಮಾದರಿ ಆಯ್ಕೆ 1","Sample option 2":"ಮಾದರಿ ಆಯ್ಕೆ 2","Sample option 3":"ಮಾದರಿ ಆಯ್ಕೆ 3","Approximate Load Required":"ಅಗತ್ಯವಿರುವ ಅಂದಾಜು ಲೋಡ್","Filled from the approximate load":"ಅಂದಾಜು ಲೋಡ್‌ನಿಂದ ಭರ್ತಿಯಾಗುತ್ತದೆ","Required Phase":"ಅಗತ್ಯ ಫೇಸ್","Single Phase":"ಸಿಂಗಲ್ ಫೇಸ್","Three Phase":"ತ್ರೀ ಫೇಸ್","AEH / Non AEH Phase":"ಎಇಎಚ್ / ಎಇಎಚ್ ಅಲ್ಲದ ಫೇಸ್","AEH":"ಎಇಎಚ್","Non AEH":"ಎಇಎಚ್ ಅಲ್ಲದ","Set from the Required Phase":"ಅಗತ್ಯ ಫೇಸ್‌ನಿಂದ ನಿಗದಿಯಾಗುತ್ತದೆ","Three Phase: 440 V · Single Phase: 230 V":"ತ್ರೀ ಫೇಸ್: 440 V · ಸಿಂಗಲ್ ಫೇಸ್: 230 V",
+"Fixed to Three Phase for loads above 5 kW (6.7 HP).":"5 kW (6.7 HP) ಗಿಂತ ಹೆಚ್ಚಿನ ಲೋಡ್‌ಗೆ ತ್ರೀ ಫೇಸ್ ನಿಗದಿ.","Up to 5 kW (6.7 HP): choose Single or Three Phase. Above that it is fixed to Three Phase.":"5 kW (6.7 HP) ವರೆಗೆ: ಸಿಂಗಲ್ ಅಥವಾ ತ್ರೀ ಫೇಸ್ ಆಯ್ಕೆಮಾಡಿ. ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿದ್ದರೆ ತ್ರೀ ಫೇಸ್ ನಿಗದಿ.","Fixed to Three Phase for loads above 5 kW":"5 kW ಗಿಂತ ಹೆಚ್ಚಿನ ಲೋಡ್‌ಗೆ ತ್ರೀ ಫೇಸ್ ನಿಗದಿ","HT/EHT supply is always Three Phase.":"HT/EHT ಪೂರೈಕೆ ಯಾವಾಗಲೂ ತ್ರೀ ಫೇಸ್.",
+/* building */
+"Building Details":"ಕಟ್ಟಡದ ವಿವರಗಳು","Site Area":"ನಿವೇಶನದ ವಿಸ್ತೀರ್ಣ","sq ft":"ಚ.ಅಡಿ","= — m²":"= — ಚ.ಮೀ","Stilt Floor Available":"ಸ್ಟಿಲ್ಟ್ ಮಹಡಿ ಇದೆಯೇ","Yes: the stilt floor is Floor 1, then Floor 2, 3 and so on. No: the ground floor is Floor 1.":"ಹೌದು: ಸ್ಟಿಲ್ಟ್ ಮಹಡಿಯೇ ಮಹಡಿ 1, ನಂತರ ಮಹಡಿ 2, 3 ಹೀಗೆ. ಇಲ್ಲ: ನೆಲಮಹಡಿಯೇ ಮಹಡಿ 1.","Built-up Area of each floor":"ಪ್ರತಿ ಮಹಡಿಯ ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣ","Built-up area: Floor 1 (Stilt floor)":"ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣ: ಮಹಡಿ 1 (ಸ್ಟಿಲ್ಟ್ ಮಹಡಿ)","Built-up area: Floor 1 (Ground floor)":"ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣ: ಮಹಡಿ 1 (ನೆಲಮಹಡಿ)","May be 0.":"0 ಇರಬಹುದು.","Add built-up area for another floor":"ಇನ್ನೊಂದು ಮಹಡಿಯ ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣ ಸೇರಿಸಿ","Total No of Floors":"ಒಟ್ಟು ಮಹಡಿಗಳ ಸಂಖ್ಯೆ","(Including Stilt floor)":"(ಸ್ಟಿಲ್ಟ್ ಮಹಡಿ ಸೇರಿ)","Total No of Floors (Including Stilt floor)":"ಒಟ್ಟು ಮಹಡಿಗಳ ಸಂಖ್ಯೆ (ಸ್ಟಿಲ್ಟ್ ಮಹಡಿ ಸೇರಿ)","Counted from the floor rows.":"ಮಹಡಿ ಸಾಲುಗಳಿಂದ ಎಣಿಸಲಾಗಿದೆ.","Total Built-up Area":"ಒಟ್ಟು ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣ","Sum of the floor rows":"ಮಹಡಿ ಸಾಲುಗಳ ಮೊತ್ತ","Sum of the floor rows.":"ಮಹಡಿ ಸಾಲುಗಳ ಮೊತ್ತ.","Sanction Plan details":"ಮಂಜೂರಾತಿ ನಕ್ಷೆಯ ವಿವರಗಳು","Sanction Plan Number":"ಮಂಜೂರಾತಿ ನಕ್ಷೆ ಸಂಖ್ಯೆ","Sanction Plan Date":"ಮಂಜೂರಾತಿ ನಕ್ಷೆ ದಿನಾಂಕ","Sanctioning Authority":"ಮಂಜೂರಾತಿ ಪ್ರಾಧಿಕಾರ","BBMP, BDA, BMRDA, Gram Panchayat":"ಬಿಬಿಎಂಪಿ, ಬಿಡಿಎ, ಬಿಎಂಆರ್‌ಡಿಎ, ಗ್ರಾಮ ಪಂಚಾಯಿತಿ","Self-declaration (KERC Conditions of Supply, Clause 43.00)":"ಸ್ವಯಂ ಘೋಷಣೆ (ಕೆಇಆರ್‌ಸಿ ಪೂರೈಕೆ ಷರತ್ತುಗಳು, ಷರತ್ತು 43.00)",
+"Meter stock":"ಮೀಟರ್ ದಾಸ್ತಾನು","Fill in the location in Connection Address to check meter stock at your Section Office.":"ಶಾಖಾ ಕಚೇರಿಯ ಮೀಟರ್ ದಾಸ್ತಾನು ನೋಡಲು ಸಂಪರ್ಕದ ವಿಳಾಸದಲ್ಲಿ ಸ್ಥಳವನ್ನು ಭರ್ತಿ ಮಾಡಿ.","Select the Required Phase to check meter stock.":"ಮೀಟರ್ ದಾಸ್ತಾನು ನೋಡಲು ಅಗತ್ಯ ಫೇಸ್ ಆಯ್ಕೆಮಾಡಿ.","Select the phase for each connection in Connection Address to check meter stock.":"ಮೀಟರ್ ದಾಸ್ತಾನು ನೋಡಲು ಸಂಪರ್ಕದ ವಿಳಾಸದಲ್ಲಿ ಪ್ರತಿ ಸಂಪರ್ಕದ ಫೇಸ್ ಆಯ್ಕೆಮಾಡಿ.","Single Phase meter":"ಸಿಂಗಲ್ ಫೇಸ್ ಮೀಟರ್","Three Phase meter":"ತ್ರೀ ಫೇಸ್ ಮೀಟರ್","(Postpaid)":"(ಪೋಸ್ಟ್‌ಪೇಯ್ಡ್)","(Prepaid)":"(ಪ್ರೀಪೇಯ್ಡ್)","Meter availability":"ಮೀಟರ್ ಲಭ್ಯತೆ","Not in stock":"ದಾಸ್ತಾನಿನಲ್ಲಿಲ್ಲ","Expected date of meter availability":"ಮೀಟರ್ ಲಭ್ಯವಾಗುವ ನಿರೀಕ್ಷಿತ ದಿನಾಂಕ",
+/* documents */
+"Document":"ದಾಖಲೆ","What to upload":"ಏನು ಅಪ್‌ಲೋಡ್ ಮಾಡಬೇಕು","File":"ಕಡತ","Document Status":"ದಾಖಲೆಯ ಸ್ಥಿತಿ","Choose File":"ಕಡತ ಆಯ್ಕೆಮಾಡಿ","Change file":"ಕಡತ ಬದಲಾಯಿಸಿ","Not uploaded":"ಅಪ್‌ಲೋಡ್ ಆಗಿಲ್ಲ","Open in new tab":"ಹೊಸ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ","Close preview":"ಮುನ್ನೋಟ ಮುಚ್ಚಿ",
+/* review */
+"Verified by":"ಪರಿಶೀಲಿಸಲ್ಪಟ್ಟವರು","Date and time":"ದಿನಾಂಕ ಮತ್ತು ಸಮಯ","Number of meter connections":"ಮೀಟರ್ ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ","Contact address":"ಸಂಪರ್ಕಿಸುವ ವಿಳಾಸ","Same as the Connection Address":"ಸಂಪರ್ಕದ ವಿಳಾಸವೇ","Nothing entered.":"ಏನನ್ನೂ ನಮೂದಿಸಿಲ್ಲ.","Estimated charges":"ಅಂದಾಜು ಶುಲ್ಕಗಳು","For a total load of":"ಒಟ್ಟು ಲೋಡ್:",". Review these charges before you submit. After submission, the fee must be paid within 7 working days.":". ಸಲ್ಲಿಸುವ ಮೊದಲು ಈ ಶುಲ್ಕಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಸಲ್ಲಿಸಿದ ನಂತರ 7 ಕೆಲಸದ ದಿನಗಳೊಳಗೆ ಶುಲ್ಕ ಪಾವತಿಸಬೇಕು.",". Pay the New Connection fee within 7 working days.":". ಹೊಸ ಸಂಪರ್ಕ ಶುಲ್ಕವನ್ನು 7 ಕೆಲಸದ ದಿನಗಳೊಳಗೆ ಪಾವತಿಸಿ.","Type of Charge":"ಶುಲ್ಕದ ವಿಧ","Amount (Charges Amount)":"ಮೊತ್ತ (ಶುಲ್ಕದ ಲೆಕ್ಕ)","Amount in Rs.":"ಮೊತ್ತ ರೂ.ಗಳಲ್ಲಿ","Registration Fee":"ನೋಂದಣಿ ಶುಲ್ಕ","Initial Security Deposit":"ಆರಂಭಿಕ ಭದ್ರತಾ ಠೇವಣಿ","Additional Service Line Charges":"ಹೆಚ್ಚುವರಿ ಸರ್ವೀಸ್ ಲೈನ್ ಶುಲ್ಕ","Service Line Charges":"ಸರ್ವೀಸ್ ಲೈನ್ ಶುಲ್ಕ","Total Amount":"ಒಟ್ಟು ಮೊತ್ತ","Estimate only. The final amount is confirmed by BESCOM after inspection.":"ಇದು ಅಂದಾಜು ಮಾತ್ರ. ಪರಿಶೀಲನೆಯ ನಂತರ ಬೆಸ್ಕಾಂ ಅಂತಿಮ ಮೊತ್ತವನ್ನು ಖಚಿತಪಡಿಸುತ್ತದೆ.","Enter the Approximate Load Required in Power Supply & Building Details to see the estimated charges.":"ಅಂದಾಜು ಶುಲ್ಕ ನೋಡಲು ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಮತ್ತು ಕಟ್ಟಡದ ವಿವರಗಳಲ್ಲಿ ಅಂದಾಜು ಲೋಡ್ ನಮೂದಿಸಿ.","Enter the Approximate Load Required in Power Supply & Building Details (or the connection rows in Connection Address) to see the estimated charges.":"ಅಂದಾಜು ಶುಲ್ಕ ನೋಡಲು ಸಂಪರ್ಕದ ವಿಳಾಸದಲ್ಲಿ ಸಂಪರ್ಕ ಸಾಲುಗಳನ್ನು ಭರ್ತಿ ಮಾಡಿ.",
+"Application submitted":"ಅರ್ಜಿ ಸಲ್ಲಿಸಲಾಗಿದೆ","Keep your Request ID for tracking. It has been sent to your phone and email with a link to download the application.":"ಮುಂದಿನ ಮಾಹಿತಿಗಾಗಿ ನಿಮ್ಮ ಕೋರಿಕೆ ಐಡಿಯನ್ನು ಇಟ್ಟುಕೊಳ್ಳಿ. ಅದನ್ನು ಅರ್ಜಿ ಡೌನ್‌ಲೋಡ್ ಲಿಂಕ್‌ನೊಂದಿಗೆ ನಿಮ್ಮ ಫೋನ್ ಮತ್ತು ಇಮೇಲ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ.","Request ID":"ಕೋರಿಕೆ ಐಡಿ","Submitted":"ಸಲ್ಲಿಸಿದ ಸಮಯ","Applicant":"ಅರ್ಜಿದಾರರು","Sent to you":"ನಿಮಗೆ ಕಳುಹಿಸಲಾಗಿದೆ","Download application (PDF)":"ಅರ್ಜಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ (PDF)","Download your application (PDF)":"ನಿಮ್ಮ ಅರ್ಜಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ (PDF)","Print":"ಮುದ್ರಿಸಿ","Start a new application":"ಹೊಸ ಅರ್ಜಿ ಪ್ರಾರಂಭಿಸಿ","Verify OTP to submit":"ಸಲ್ಲಿಸಲು ಒಟಿಪಿ ಪರಿಶೀಲಿಸಿ","An OTP has been sent to your phone":"ಒಟಿಪಿ ಕಳುಹಿಸಲಾಗಿದೆ. ಫೋನ್:","and email":"ಮತ್ತು ಇಮೇಲ್:",". The message also has a link to download a preview of your application.":". ಸಂದೇಶದಲ್ಲಿ ನಿಮ್ಮ ಅರ್ಜಿಯ ಮುನ್ನೋಟ ಡೌನ್‌ಲೋಡ್ ಮಾಡುವ ಲಿಂಕ್ ಕೂಡ ಇದೆ.","Message from BESCOM":"ಬೆಸ್ಕಾಂ ಸಂದೇಶ",". It is valid for 10 minutes. Do not share it with anyone. Preview your application before you submit:":". ಇದು 10 ನಿಮಿಷ ಮಾನ್ಯ. ಯಾರೊಂದಿಗೂ ಹಂಚಿಕೊಳ್ಳಬೇಡಿ. ಸಲ್ಲಿಸುವ ಮೊದಲು ನಿಮ್ಮ ಅರ್ಜಿಯನ್ನು ನೋಡಿ:","Download preview application (PDF)":"ಅರ್ಜಿಯ ಮುನ್ನೋಟ ಡೌನ್‌ಲೋಡ್ (PDF)","Verify OTP & Submit":"ಒಟಿಪಿ ಪರಿಶೀಲಿಸಿ, ಸಲ್ಲಿಸಿ",
+/* map */
+"Choose the location on the map":"ನಕ್ಷೆಯಲ್ಲಿ ಸ್ಥಳ ಆಯ್ಕೆಮಾಡಿ","Search for the place, then drag the pin to the building, or click on the map to move it there. Or upload the geo-tagged photo of the building: the pin moves to where it was taken.":"ಸ್ಥಳವನ್ನು ಹುಡುಕಿ, ನಂತರ ಪಿನ್ ಅನ್ನು ಕಟ್ಟಡದ ಮೇಲೆ ಎಳೆಯಿರಿ, ಅಥವಾ ನಕ್ಷೆಯ ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ. ಅಥವಾ ಕಟ್ಟಡದ ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ: ಫೋಟೋ ತೆಗೆದ ಸ್ಥಳಕ್ಕೆ ಪಿನ್ ಸರಿಯುತ್ತದೆ.","Search a place in Karnataka":"ಕರ್ನಾಟಕದಲ್ಲಿ ಸ್ಥಳ ಹುಡುಕಿ","Search for a place":"ಸ್ಥಳ ಹುಡುಕಿ","Upload geo-tagged photo":"ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ","Loading map…":"ನಕ್ಷೆ ತೆರೆಯಲಾಗುತ್ತಿದೆ…","Use this location":"ಈ ಸ್ಥಳ ಬಳಸಿ","· Longitude":"· ರೇಖಾಂಶ","Outside BESCOM's service area":"ಬೆಸ್ಕಾಂ ಸೇವಾ ವ್ಯಾಪ್ತಿಯ ಹೊರಗಿದೆ","Searching…":"ಹುಡುಕಲಾಗುತ್ತಿದೆ…","Type at least 3 characters of the place name.":"ಸ್ಥಳದ ಹೆಸರಿನ ಕನಿಷ್ಠ 3 ಅಕ್ಷರ ಟೈಪ್ ಮಾಡಿ.","Select a place to move the pin there.":"ಪಿನ್ ಸರಿಸಲು ಸ್ಥಳವನ್ನು ಆಯ್ಕೆಮಾಡಿ.","No places found in Karnataka. Try another name.":"ಕರ್ನಾಟಕದಲ್ಲಿ ಸ್ಥಳ ಸಿಗಲಿಲ್ಲ. ಬೇರೆ ಹೆಸರು ಪ್ರಯತ್ನಿಸಿ.","The search could not be done. Check the internet connection.":"ಹುಡುಕಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ.","The map could not be loaded. Check the internet connection. You can still upload the geo-tagged photo, or close this and type the Latitude and Longitude.":"ನಕ್ಷೆ ತೆರೆಯಲಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ. ನೀವು ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಬಹುದು, ಅಥವಾ ಇದನ್ನು ಮುಚ್ಚಿ ಅಕ್ಷಾಂಶ-ರೇಖಾಂಶ ಟೈಪ್ ಮಾಡಬಹುದು.","Location read from":"ಸ್ಥಳ ಓದಲಾಗಿದೆ:",". Drag the pin if it is not on the building.":". ಪಿನ್ ಕಟ್ಟಡದ ಮೇಲಿಲ್ಲದಿದ್ದರೆ ಎಳೆಯಿರಿ.","The photo will still be saved. Drag the pin to the building.":"ಫೋಟೋ ಉಳಿಯುತ್ತದೆ. ಪಿನ್ ಅನ್ನು ಕಟ್ಟಡದ ಮೇಲೆ ಎಳೆಯಿರಿ.","Drag to the building":"ಕಟ್ಟಡದ ಮೇಲೆ ಎಳೆಯಿರಿ",
+/* error messages */
+"Select an option.":"ಒಂದು ಆಯ್ಕೆ ಮಾಡಿ.","This field is required.":"ಇದನ್ನು ಭರ್ತಿ ಮಾಡುವುದು ಕಡ್ಡಾಯ.","Upload a document.":"ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.","Enter a 6-digit pincode.":"6 ಅಂಕಿಗಳ ಪಿನ್‌ಕೋಡ್ ನಮೂದಿಸಿ.","This pincode is outside BESCOM's service area.":"ಈ ಪಿನ್‌ಕೋಡ್ ಬೆಸ್ಕಾಂ ಸೇವಾ ವ್ಯಾಪ್ತಿಯ ಹೊರಗಿದೆ.","Enter a Karnataka pincode (starts with 56, 57, 58 or 59).":"ಕರ್ನಾಟಕದ ಪಿನ್‌ಕೋಡ್ ನಮೂದಿಸಿ (56, 57, 58 ಅಥವಾ 59 ರಿಂದ ಪ್ರಾರಂಭ).","Enter a valid postal code (letters, numbers, spaces or -).":"ಸರಿಯಾದ ಅಂಚೆ ಕೋಡ್ ನಮೂದಿಸಿ.","Use letters, spaces, dots (.), apostrophes (') or hyphens (-) only.":"ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳು, ಖಾಲಿ ಜಾಗ, ಚುಕ್ಕೆ (.), (') ಅಥವಾ (-) ಮಾತ್ರ ಬಳಸಿ.","Remove the extra spaces.":"ಹೆಚ್ಚುವರಿ ಖಾಲಿ ಜಾಗ ತೆಗೆಯಿರಿ.","Use letters, numbers and & . , ' ( ) / - only.":"ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳು, ಅಂಕಿಗಳು ಮತ್ತು & . , ' ( ) / - ಮಾತ್ರ ಬಳಸಿ.","Use letters, numbers and , . / # ( ) ' & : - only.":"ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳು, ಅಂಕಿಗಳು ಮತ್ತು , . / # ( ) ' & : - ಮಾತ್ರ ಬಳಸಿ.","Start with a letter. Use letters, numbers and . , ' ( ) / & - only.":"ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರದಿಂದ ಪ್ರಾರಂಭಿಸಿ. ಅಕ್ಷರಗಳು, ಅಂಕಿಗಳು ಮತ್ತು . , ' ( ) / & - ಮಾತ್ರ ಬಳಸಿ.","Use at most 100 characters.":"ಗರಿಷ್ಠ 100 ಅಕ್ಷರ ಬಳಸಿ.","Enter a valid email address, for example name@example.com.":"ಸರಿಯಾದ ಇಮೇಲ್ ವಿಳಾಸ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ name@example.com.","Enter a whole number.":"ಪೂರ್ಣ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.","Enter a number.":"ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.","Enter a valid date.":"ಸರಿಯಾದ ದಿನಾಂಕ ನಮೂದಿಸಿ.","Enter the landline with STD code, for example 08012345678.":"ಎಸ್‌ಟಿಡಿ ಕೋಡ್ ಸಹಿತ ಸ್ಥಿರ ದೂರವಾಣಿ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ 08012345678.","Enter a 10-digit mobile number starting with 6, 7, 8 or 9.":"6, 7, 8 ಅಥವಾ 9 ರಿಂದ ಪ್ರಾರಂಭವಾಗುವ 10 ಅಂಕಿಗಳ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ.","Use a number different from the applicant's.":"ಅರ್ಜಿದಾರರ ಸಂಖ್ಯೆಗಿಂತ ಬೇರೆ ಸಂಖ್ಯೆ ನೀಡಿ.","This number is already entered.":"ಈ ಸಂಖ್ಯೆಯನ್ನು ಈಗಾಗಲೇ ನಮೂದಿಸಲಾಗಿದೆ.","Choose the ID Type first.":"ಮೊದಲು ಗುರುತಿನ ಚೀಟಿಯ ವಿಧ ಆಯ್ಕೆಮಾಡಿ.","PAN can't contain spaces. Enter it as 10 characters, for example ABCDE1234F.":"ಪ್ಯಾನ್‌ನಲ್ಲಿ ಖಾಲಿ ಜಾಗ ಇರಬಾರದು. 10 ಅಕ್ಷರಗಳಲ್ಲಿ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ ABCDE1234F.","Enter a valid PAN, for example ABCDE1234F.":"ಸರಿಯಾದ ಪ್ಯಾನ್ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ ABCDE1234F.","Enter a valid driving licence number, for example KA01 20190012345.":"ಸರಿಯಾದ ಚಾಲನಾ ಪರವಾನಗಿ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ KA01 20190012345.","Enter a valid passport number: 1 letter and 7 digits, for example K1234567.":"ಸರಿಯಾದ ಪಾಸ್‌ಪೋರ್ಟ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ: 1 ಅಕ್ಷರ ಮತ್ತು 7 ಅಂಕಿ, ಉದಾಹರಣೆಗೆ K1234567.","Enter a valid TAN, for example BLRA12345B.":"ಸರಿಯಾದ ಟ್ಯಾನ್ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ BLRA12345B.","Enter a valid Voter ID (EPIC): 3 letters and 7 digits, for example ABC1234567.":"ಸರಿಯಾದ ಮತದಾರರ ಚೀಟಿ ಸಂಖ್ಯೆ (EPIC) ನಮೂದಿಸಿ: 3 ಅಕ್ಷರ ಮತ್ತು 7 ಅಂಕಿ, ಉದಾಹರಣೆಗೆ ABC1234567.",
+"Janasnehi Vidyuth Sevegalu is only for loads below 18 kW.":"ಜನಸ್ನೇಹಿ ವಿದ್ಯುತ್ ಸೇವೆಗಳು 18 kW ಗಿಂತ ಕಡಿಮೆ ಲೋಡ್‌ಗೆ ಮಾತ್ರ.","LT is for loads up to 50 kW (67 HP). Choose HT/EHT in Application Details for a higher load.":"LT 50 kW (67 HP) ವರೆಗಿನ ಲೋಡ್‌ಗೆ ಮಾತ್ರ. ಹೆಚ್ಚಿನ ಲೋಡ್‌ಗೆ ಅರ್ಜಿಯ ವಿವರಗಳಲ್ಲಿ HT/EHT ಆಯ್ಕೆಮಾಡಿ.","HT/EHT is for loads above 50 kW (67 HP). Choose LT in Application Details for a lower load.":"HT/EHT 50 kW (67 HP) ಗಿಂತ ಹೆಚ್ಚಿನ ಲೋಡ್‌ಗೆ ಮಾತ್ರ. ಕಡಿಮೆ ಲೋಡ್‌ಗೆ ಅರ್ಜಿಯ ವಿವರಗಳಲ್ಲಿ LT ಆಯ್ಕೆಮಾಡಿ.","HT/EHT supply is Three Phase only.":"HT/EHT ಪೂರೈಕೆ ತ್ರೀ ಫೇಸ್ ಮಾತ್ರ.","Select the required voltage.":"ಅಗತ್ಯ ವೋಲ್ಟೇಜ್ ಆಯ್ಕೆಮಾಡಿ.","Remove the empty name between commas.":"ಅಲ್ಪವಿರಾಮಗಳ ನಡುವಿನ ಖಾಲಿ ಹೆಸರು ತೆಗೆಯಿರಿ.","Don't enter the eKYC-verified name here.":"ಇ-ಕೆವೈಸಿ ಆದ ಹೆಸರನ್ನು ಇಲ್ಲಿ ನಮೂದಿಸಬೇಡಿ.","A name is repeated.":"ಒಂದು ಹೆಸರು ಪುನರಾವರ್ತನೆಯಾಗಿದೆ.","Enter a valid Latitude and Longitude to fetch the Sub Division.":"ಉಪವಿಭಾಗ ಪಡೆಯಲು ಸರಿಯಾದ ಅಕ್ಷಾಂಶ ಮತ್ತು ರೇಖಾಂಶ ನಮೂದಿಸಿ.","Enter a valid latitude, for example 12.9758 N or 12°58'33\" N.":"ಸರಿಯಾದ ಅಕ್ಷಾಂಶ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ 12.9758 N ಅಥವಾ 12°58'33\" N.","Enter a valid longitude, for example 77.6045 E or 77°36'16\" E.":"ಸರಿಯಾದ ರೇಖಾಂಶ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ 77.6045 E ಅಥವಾ 77°36'16\" E.","This latitude is outside BESCOM's service area (12.2° N to 14.9° N).":"ಈ ಅಕ್ಷಾಂಶ ಬೆಸ್ಕಾಂ ಸೇವಾ ವ್ಯಾಪ್ತಿಯ ಹೊರಗಿದೆ (12.2° N ರಿಂದ 14.9° N).","This longitude is outside BESCOM's service area (75.5° E to 78.6° E).":"ಈ ರೇಖಾಂಶ ಬೆಸ್ಕಾಂ ಸೇವಾ ವ್ಯಾಪ್ತಿಯ ಹೊರಗಿದೆ (75.5° E ರಿಂದ 78.6° E).",
+"Tick the self-declaration to continue.":"ಮುಂದುವರಿಯಲು ಸ್ವಯಂ ಘೋಷಣೆಗೆ ಗುರುತು ಹಾಕಿ.","Tick the box to agree to the Terms and Conditions.":"ನಿಯಮ ಮತ್ತು ಷರತ್ತುಗಳಿಗೆ ಒಪ್ಪಲು ಗುರುತು ಹಾಕಿ.","Tick the box to agree to the Declaration before submitting.":"ಸಲ್ಲಿಸುವ ಮೊದಲು ಘೋಷಣೆಗೆ ಒಪ್ಪಿ ಗುರುತು ಹಾಕಿ.","Tick the box to accept the Ownership Disclaimer.":"ಮಾಲೀಕತ್ವ ಹಕ್ಕುನಿರಾಕರಣೆಯನ್ನು ಒಪ್ಪಿ ಗುರುತು ಹಾಕಿ.","Enter the class, for example A, B or C.":"ದರ್ಜೆ ನಮೂದಿಸಿ, ಉದಾಹರಣೆಗೆ A, B ಅಥವಾ C.","Complete eKYC verification first.":"ಮೊದಲು ಇ-ಕೆವೈಸಿ ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳಿಸಿ.","Choose the number of meter connections required.":"ಅಗತ್ಯವಿರುವ ಮೀಟರ್ ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ ಆಯ್ಕೆಮಾಡಿ.","Choose an application type.":"ಅರ್ಜಿಯ ವಿಧ ಆಯ್ಕೆಮಾಡಿ.","Choose LT or HT/EHT.":"LT ಅಥವಾ HT/EHT ಆಯ್ಕೆಮಾಡಿ.","Choose Temporary or Permanent.":"ತಾತ್ಕಾಲಿಕ ಅಥವಾ ಶಾಶ್ವತ ಆಯ್ಕೆಮಾಡಿ.","Enter a Temporary Account Id and select Get Details, or select Skip.":"ತಾತ್ಕಾಲಿಕ ಖಾತೆ ಐಡಿ ನಮೂದಿಸಿ ‘ವಿವರ ಪಡೆಯಿರಿ’ ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ‘ಬಿಟ್ಟುಬಿಡಿ’ ಆಯ್ಕೆಮಾಡಿ.","Enter a Temporary Account Id, or select Skip.":"ತಾತ್ಕಾಲಿಕ ಖಾತೆ ಐಡಿ ನಮೂದಿಸಿ, ಅಥವಾ ‘ಬಿಟ್ಟುಬಿಡಿ’ ಆಯ್ಕೆಮಾಡಿ.","This file is empty. Choose another file.":"ಈ ಕಡತ ಖಾಲಿಯಿದೆ. ಬೇರೆ ಕಡತ ಆಯ್ಕೆಮಾಡಿ.","This file is larger than 4 MB. Compress it or take a smaller photo.":"ಈ ಕಡತ 4 MB ಗಿಂತ ದೊಡ್ಡದಿದೆ. ಗಾತ್ರ ಕಡಿಮೆ ಮಾಡಿ ಅಥವಾ ಚಿಕ್ಕ ಫೋಟೋ ತೆಗೆಯಿರಿ.","This looks like an Aadhaar card. Upload it in the Aadhaar Card row, and a different identity proof here.":"ಇದು ಆಧಾರ್ ಕಾರ್ಡ್‌ನಂತೆ ಕಾಣುತ್ತದೆ. ಅದನ್ನು ಆಧಾರ್ ಕಾರ್ಡ್ ಸಾಲಿನಲ್ಲಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ, ಇಲ್ಲಿ ಬೇರೆ ಗುರುತಿನ ಪುರಾವೆ ನೀಡಿ.","Upload a photo (JPG), not a PDF, so its location can be read.":"ಸ್ಥಳದ ಮಾಹಿತಿ ಓದಲು PDF ಬದಲು ಫೋಟೋ (JPG) ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.","Total upload size is over 4 MB. Remove or compress a file.":"ಒಟ್ಟು ಅಪ್‌ಲೋಡ್ ಗಾತ್ರ 4 MB ಮೀರಿದೆ. ಒಂದು ಕಡತ ತೆಗೆಯಿರಿ ಅಥವಾ ಗಾತ್ರ ಕಡಿಮೆ ಮಾಡಿ.","Enter a valid 12-digit Aadhaar number. It can't start with 0 or 1.":"ಸರಿಯಾದ 12 ಅಂಕಿಗಳ ಆಧಾರ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ. ಅದು 0 ಅಥವಾ 1 ರಿಂದ ಪ್ರಾರಂಭವಾಗುವುದಿಲ್ಲ.","This Aadhaar number isn't valid. Check the digits and try again.":"ಈ ಆಧಾರ್ ಸಂಖ್ಯೆ ಸರಿಯಿಲ್ಲ. ಅಂಕಿಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.","Give consent to continue.":"ಮುಂದುವರಿಯಲು ಸಮ್ಮತಿ ನೀಡಿ.","Choose a mode of authentication.":"ದೃಢೀಕರಣ ವಿಧಾನ ಆಯ್ಕೆಮಾಡಿ.","Select Send OTP first.":"ಮೊದಲು ‘ಒಟಿಪಿ ಕಳುಹಿಸಿ’ ಆಯ್ಕೆಮಾಡಿ.","Enter the 6-digit OTP.":"6 ಅಂಕಿಗಳ ಒಟಿಪಿ ನಮೂದಿಸಿ.","The OTP is incorrect. Check it and try again, or resend it.":"ಒಟಿಪಿ ತಪ್ಪಾಗಿದೆ. ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಮತ್ತೆ ಕಳುಹಿಸಿ.","Capture before submitting.":"ಸಲ್ಲಿಸುವ ಮೊದಲು ಸೆರೆಹಿಡಿಯಿರಿ.",
+/* nature of business */
+"Renovations":"ನವೀಕರಣ","Welding":"ವೆಲ್ಡಿಂಗ್","Advertisements /Hoardings":"ಜಾಹೀರಾತು / ಹೋರ್ಡಿಂಗ್","Borewell digging":"ಕೊಳವೆಬಾವಿ ಕೊರೆಯುವಿಕೆ","Marriage Purpose":"ಮದುವೆ ಉದ್ದೇಶ","Construction":"ನಿರ್ಮಾಣ","Temporary lighting of Domestic /Commercial instns":"ಗೃಹ / ವಾಣಿಜ್ಯ ಸ್ಥಳಗಳ ತಾತ್ಕಾಲಿಕ ದೀಪಾಲಂಕಾರ","Festival Serial set lighting - Smart":"ಹಬ್ಬದ ಸೀರಿಯಲ್ ಸೆಟ್ ದೀಪಾಲಂಕಾರ - ಸ್ಮಾರ್ಟ್","Consultancy - Legal Matters":"ಸಲಹಾ ಸೇವೆ - ಕಾನೂನು ವಿಷಯಗಳು","Consultancy - Medicine":"ಸಲಹಾ ಸೇವೆ - ವೈದ್ಯಕೀಯ","Chawki Rearing":"ಚಾಕಿ ಸಾಕಣೆ","Dhobis":"ಧೋಬಿಗಳು","Guest Houses And Travelers Bungalows - Govt":"ಅತಿಥಿ ಗೃಹ ಮತ್ತು ಪ್ರವಾಸಿ ಬಂಗಲೆ - ಸರ್ಕಾರಿ","Beauty Parlours":"ಬ್ಯೂಟಿ ಪಾರ್ಲರ್‌ಗಳು","Religious Institutions - Others":"ಧಾರ್ಮಿಕ ಸಂಸ್ಥೆಗಳು - ಇತರೆ","Seminaries":"ಧರ್ಮಶಿಕ್ಷಣ ಕೇಂದ್ರಗಳು","Educational Institutions - Local bodies":"ಶಿಕ್ಷಣ ಸಂಸ್ಥೆಗಳು - ಸ್ಥಳೀಯ ಸಂಸ್ಥೆಗಳು","LT1 Special Schemes":"LT1 ವಿಶೇಷ ಯೋಜನೆಗಳು","Hostels- Educational Institutions":"ವಿದ್ಯಾರ್ಥಿ ನಿಲಯಗಳು - ಶಿಕ್ಷಣ ಸಂಸ್ಥೆಗಳು","Religious Installations - Mutt":"ಧಾರ್ಮಿಕ ಸ್ಥಳಗಳು - ಮಠ","Sulabh And Nirmal Souchalayas":"ಸುಲಭ ಮತ್ತು ನಿರ್ಮಲ ಶೌಚಾಲಯಗಳು","Educational Institutions - Private":"ಶಿಕ್ಷಣ ಸಂಸ್ಥೆಗಳು - ಖಾಸಗಿ","Educational Institutions - Aided Institutions":"ಶಿಕ್ಷಣ ಸಂಸ್ಥೆಗಳು - ಅನುದಾನಿತ","Private Hospitals":"ಖಾಸಗಿ ಆಸ್ಪತ್ರೆಗಳು","Educational Institutions - Unaided":"ಶಿಕ್ಷಣ ಸಂಸ್ಥೆಗಳು - ಅನುದಾನರಹಿತ","Nursing Homes":"ನರ್ಸಿಂಗ್ ಹೋಮ್‌ಗಳು","Electric Vehicle Charging Station":"ವಿದ್ಯುತ್ ವಾಹನ ಚಾರ್ಜಿಂಗ್ ಕೇಂದ್ರ","Agricultural Pump Sets With Sprinklers":"ಸ್ಪ್ರಿಂಕ್ಲರ್ ಸಹಿತ ಕೃಷಿ ಪಂಪ್‌ಸೆಟ್‌ಗಳು","Battery Charging Units":"ಬ್ಯಾಟರಿ ಚಾರ್ಜಿಂಗ್ ಘಟಕಗಳು","Mess":"ಮೆಸ್","Petrol":"ಪೆಟ್ರೋಲ್ ಬಂಕ್","Service Stations/ Garages":"ಸರ್ವೀಸ್ ಸ್ಟೇಷನ್ / ಗ್ಯಾರೇಜ್","Telephone Exchanges. T.V. Stations":"ದೂರವಾಣಿ ವಿನಿಮಯ ಕೇಂದ್ರ, ಟಿ.ವಿ. ಕೇಂದ್ರ","Private Advertising Posts / Sign Boards":"ಖಾಸಗಿ ಜಾಹೀರಾತು ಕಂಬ / ನಾಮಫಲಕ","All Offices":"ಎಲ್ಲಾ ಕಚೇರಿಗಳು","Bus Shelters With Advertising Boards":"ಜಾಹೀರಾತು ಫಲಕವಿರುವ ಬಸ್ ತಂಗುದಾಣ","Clubs":"ಕ್ಲಬ್‌ಗಳು","Computer Centres":"ಕಂಪ್ಯೂಟರ್ ಕೇಂದ್ರಗಳು","Ice Cream Parlours":"ಐಸ್ ಕ್ರೀಮ್ ಪಾರ್ಲರ್‌ಗಳು","Microwave Stations":"ಮೈಕ್ರೋವೇವ್ ಕೇಂದ್ರಗಳು","Permanent Cinemas/ Semi Permanent Cinemas":"ಶಾಶ್ವತ / ಅರೆ ಶಾಶ್ವತ ಚಿತ್ರಮಂದಿರಗಳು","Water supply for residential layouts":"ವಸತಿ ಬಡಾವಣೆಗಳಿಗೆ ನೀರು ಸರಬರಾಜು","Water Fountain of Local Bodies":"ಸ್ಥಳೀಯ ಸಂಸ್ಥೆಗಳ ನೀರಿನ ಕಾರಂಜಿ","Sewerage Pumping Installation":"ಒಳಚರಂಡಿ ಪಂಪಿಂಗ್ ಸ್ಥಾವರ","Water Supply":"ನೀರು ಸರಬರಾಜು",
+/* places */
+"Bagalkote":"ಬಾಗಲಕೋಟೆ","Ballari":"ಬಳ್ಳಾರಿ","Belagavi":"ಬೆಳಗಾವಿ","Bengaluru Rural":"ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ","Bengaluru Urban":"ಬೆಂಗಳೂರು ನಗರ","Bidar":"ಬೀದರ್","Chamarajanagar":"ಚಾಮರಾಜನಗರ","Chikkaballapura":"ಚಿಕ್ಕಬಳ್ಳಾಪುರ","Chikkamagaluru":"ಚಿಕ್ಕಮಗಳೂರು","Chitradurga":"ಚಿತ್ರದುರ್ಗ","Dakshina Kannada":"ದಕ್ಷಿಣ ಕನ್ನಡ","Davanagere":"ದಾವಣಗೆರೆ","Dharwad":"ಧಾರವಾಡ","Gadag":"ಗದಗ","Hassan":"ಹಾಸನ","Haveri":"ಹಾವೇರಿ","Kalaburagi":"ಕಲಬುರಗಿ","Kodagu":"ಕೊಡಗು","Kolar":"ಕೋಲಾರ","Koppal":"ಕೊಪ್ಪಳ","Mandya":"ಮಂಡ್ಯ","Mysuru":"ಮೈಸೂರು","Raichur":"ರಾಯಚೂರು","Ramanagara (Bengaluru South)":"ರಾಮನಗರ (ಬೆಂಗಳೂರು ದಕ್ಷಿಣ)","Shivamogga":"ಶಿವಮೊಗ್ಗ","Tumakuru":"ತುಮಕೂರು","Udupi":"ಉಡುಪಿ","Uttara Kannada":"ಉತ್ತರ ಕನ್ನಡ","Vijayanagara":"ವಿಜಯನಗರ","Vijayapura":"ವಿಜಯಪುರ","Yadgir":"ಯಾದಗಿರಿ",
+"Anekal":"ಆನೇಕಲ್","Bengaluru East":"ಬೆಂಗಳೂರು ಪೂರ್ವ","Bengaluru North":"ಬೆಂಗಳೂರು ಉತ್ತರ","Bengaluru South":"ಬೆಂಗಳೂರು ದಕ್ಷಿಣ","Yelahanka":"ಯಲಹಂಕ","Devanahalli":"ದೇವನಹಳ್ಳಿ","Doddaballapura":"ದೊಡ್ಡಬಳ್ಳಾಪುರ","Hosakote":"ಹೊಸಕೋಟೆ","Nelamangala":"ನೆಲಮಂಗಲ","Bagepalli":"ಬಾಗೇಪಲ್ಲಿ","Cheluru":"ಚೇಳೂರು","Chintamani":"ಚಿಂತಾಮಣಿ","Gauribidanur":"ಗೌರಿಬಿದನೂರು","Gudibande":"ಗುಡಿಬಂಡೆ","Manchenahalli":"ಮಂಚೇನಹಳ್ಳಿ","Sidlaghatta":"ಶಿಡ್ಲಘಟ್ಟ","Challakere":"ಚಳ್ಳಕೆರೆ","Hiriyur":"ಹಿರಿಯೂರು","Holalkere":"ಹೊಳಲ್ಕೆರೆ","Hosadurga":"ಹೊಸದುರ್ಗ","Molakalmuru":"ಮೊಳಕಾಲ್ಮೂರು","Channagiri":"ಚನ್ನಗಿರಿ","Harihar":"ಹರಿಹರ","Honnali":"ಹೊನ್ನಾಳಿ","Jagalur":"ಜಗಳೂರು","Nyamathi":"ನ್ಯಾಮತಿ","Bangarapet":"ಬಂಗಾರಪೇಟೆ","KGF":"ಕೆಜಿಎಫ್","Malur":"ಮಾಲೂರು","Mulbagal":"ಮುಳಬಾಗಿಲು","Srinivaspur":"ಶ್ರೀನಿವಾಸಪುರ","Channapatna":"ಚನ್ನಪಟ್ಟಣ","Harohalli":"ಹಾರೋಹಳ್ಳಿ","Kanakapura":"ಕನಕಪುರ","Magadi":"ಮಾಗಡಿ","Ramanagara":"ರಾಮನಗರ","Chikkanayakanahalli":"ಚಿಕ್ಕನಾಯಕನಹಳ್ಳಿ","Gubbi":"ಗುಬ್ಬಿ","Koratagere":"ಕೊರಟಗೆರೆ","Kunigal":"ಕುಣಿಗಲ್","Madhugiri":"ಮಧುಗಿರಿ","Pavagada":"ಪಾವಗಡ","Sira":"ಶಿರಾ","Tiptur":"ತಿಪಟೂರು","Turuvekere":"ತುರುವೇಕೆರೆ","Sample taluk 1":"ಮಾದರಿ ತಾಲ್ಲೂಕು 1","Sample taluk 2":"ಮಾದರಿ ತಾಲ್ಲೂಕು 2","Bengaluru":"ಬೆಂಗಳೂರು","Kolar Gold Fields":"ಕೋಲಾರ ಚಿನ್ನದ ಗಣಿ","Hubballi-Dharwad":"ಹುಬ್ಬಳ್ಳಿ-ಧಾರವಾಡ","Mangaluru":"ಮಂಗಳೂರು",
+"India":"ಭಾರತ","Australia":"ಆಸ್ಟ್ರೇಲಿಯಾ","Bangladesh":"ಬಾಂಗ್ಲಾದೇಶ","Canada":"ಕೆನಡಾ","Germany":"ಜರ್ಮನಿ","Malaysia":"ಮಲೇಷ್ಯಾ","Nepal":"ನೇಪಾಳ","New Zealand":"ನ್ಯೂಜಿಲೆಂಡ್","Oman":"ಒಮಾನ್","Qatar":"ಕತಾರ್","Saudi Arabia":"ಸೌದಿ ಅರೇಬಿಯಾ","Singapore":"ಸಿಂಗಾಪುರ","Sri Lanka":"ಶ್ರೀಲಂಕಾ","United Arab Emirates":"ಸಂಯುಕ್ತ ಅರಬ್ ಸಂಸ್ಥಾನ","United Kingdom":"ಯುನೈಟೆಡ್ ಕಿಂಗ್‌ಡಮ್","United States":"ಅಮೆರಿಕ",
+"Andaman and Nicobar Islands":"ಅಂಡಮಾನ್ ಮತ್ತು ನಿಕೋಬಾರ್ ದ್ವೀಪಗಳು","Andhra Pradesh":"ಆಂಧ್ರ ಪ್ರದೇಶ","Arunachal Pradesh":"ಅರುಣಾಚಲ ಪ್ರದೇಶ","Assam":"ಅಸ್ಸಾಂ","Bihar":"ಬಿಹಾರ","Chandigarh":"ಚಂಡೀಗಢ","Chhattisgarh":"ಛತ್ತೀಸ್‌ಗಢ","Dadra and Nagar Haveli and Daman and Diu":"ದಾದ್ರಾ ಮತ್ತು ನಗರ ಹವೇಲಿ ಹಾಗೂ ದಮನ್ ಮತ್ತು ದಿಯು","Delhi":"ದೆಹಲಿ","Goa":"ಗೋವಾ","Gujarat":"ಗುಜರಾತ್","Haryana":"ಹರಿಯಾಣ","Himachal Pradesh":"ಹಿಮಾಚಲ ಪ್ರದೇಶ","Jammu and Kashmir":"ಜಮ್ಮು ಮತ್ತು ಕಾಶ್ಮೀರ","Jharkhand":"ಜಾರ್ಖಂಡ್","Karnataka":"ಕರ್ನಾಟಕ","Kerala":"ಕೇರಳ","Ladakh":"ಲಡಾಖ್","Lakshadweep":"ಲಕ್ಷದ್ವೀಪ","Madhya Pradesh":"ಮಧ್ಯ ಪ್ರದೇಶ","Maharashtra":"ಮಹಾರಾಷ್ಟ್ರ","Manipur":"ಮಣಿಪುರ","Meghalaya":"ಮೇಘಾಲಯ","Mizoram":"ಮಿಜೋರಾಂ","Nagaland":"ನಾಗಾಲ್ಯಾಂಡ್","Odisha":"ಒಡಿಶಾ","Puducherry":"ಪುದುಚೇರಿ","Punjab":"ಪಂಜಾಬ್","Rajasthan":"ರಾಜಸ್ಥಾನ","Sikkim":"ಸಿಕ್ಕಿಂ","Tamil Nadu":"ತಮಿಳುನಾಡು","Telangana":"ತೆಲಂಗಾಣ","Tripura":"ತ್ರಿಪುರಾ","Uttar Pradesh":"ಉತ್ತರ ಪ್ರದೇಶ","Uttarakhand":"ಉತ್ತರಾಖಂಡ","West Bengal":"ಪಶ್ಚಿಮ ಬಂಗಾಳ"
+};
+/* Texts with changing parts. $1, $2 are kept; $T1, $T2 are translated too. */
+const KP=[
+[/^Step (\d+) of (\d+)$/,"ಹಂತ $1 / $2"],[/^(?:✓ )?Saved automatically at (.+)$/,"✓ $1 ಕ್ಕೆ ತಾನಾಗಿಯೇ ಉಳಿದಿದೆ"],[/^Draft saved (.+)$/,"ಕರಡು ಉಳಿಸಿದ್ದು $1"],[/^(?:✓ )?Saved at (.+)\. You can close this page and finish later\.$/,"✓ $1 ಕ್ಕೆ ಉಳಿಸಲಾಗಿದೆ. ಈ ಪುಟ ಮುಚ್ಚಿ ನಂತರ ಪೂರ್ಣಗೊಳಿಸಬಹುದು."],
+[/^Check the (\d+) highlighted fields?\.$/,"ಗುರುತಿಸಲಾದ $1 ಕ್ಷೇತ್ರ(ಗಳನ್ನು) ಪರಿಶೀಲಿಸಿ."],[/^Resend OTP in (\d+) (?:s|seconds)$/,"$1 ಸೆಕೆಂಡಿನಲ್ಲಿ ಒಟಿಪಿ ಮತ್ತೆ ಕಳುಹಿಸಬಹುದು"],
+[/^sent by SMS to (.+)\.$/,"ಅನ್ನು ಎಸ್‌ಎಂಎಸ್ ಮೂಲಕ $1 ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ."],[/^sent by voice call to (.+)\.$/,"ಅನ್ನು ಕರೆ ಮೂಲಕ $1 ಗೆ ತಿಳಿಸಲಾಗಿದೆ."],[/^sent to (.+@.+)\.$/,"ಅನ್ನು $1 ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ."],
+[/^OTP sent to the (phone number|email ID)$/,"ಕಳುಹಿಸಿದ ಒಟಿಪಿ"],[/^From Temporary Account (.*)\. It can't be changed\.$/,"ತಾತ್ಕಾಲಿಕ ಖಾತೆ $1 ರಿಂದ. ಬದಲಾಯಿಸಲಾಗದು."],[/^Phone Number (\d+)$/,"ಫೋನ್ ಸಂಖ್ಯೆ $1"],[/^Remove phone number (\d+)$/,"ಫೋನ್ ಸಂಖ್ಯೆ $1 ತೆಗೆಯಿರಿ"],
+[/^Built-up area: Floor (\d+)$/,"ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣ: ಮಹಡಿ $1"],[/^Delete Floor (\d+)$/,"ಮಹಡಿ $1 ಅಳಿಸಿ"],[/^= ([\d.,]+) m²$/,"= $1 ಚ.ಮೀ"],[/^([\d.,]+) m²$/,"$1 ಚ.ಮೀ"],
+[/^An approximate load is enough\. BESCOM confirms it at the site inspection\.(.*)$/,(m,r)=>"ಅಂದಾಜು ಲೋಡ್ ಸಾಕು. ಸ್ಥಳ ಪರಿಶೀಲನೆಯಲ್ಲಿ ಬೆಸ್ಕಾಂ ಅದನ್ನು ಖಚಿತಪಡಿಸುತ್ತದೆ."+({" JVS: below 18 kW.":" ಜೆವಿಎಸ್: 18 kW ಗಿಂತ ಕಡಿಮೆ."," LT: up to 50 kW (67 HP).":" LT: 50 kW (67 HP) ವರೆಗೆ."," HT/EHT: above 50 kW (67 HP).":" HT/EHT: 50 kW (67 HP) ಗಿಂತ ಹೆಚ್ಚು."}[r]||r)],
+[/^Approximate Load Required in (kW|HP)$/,"ಅಗತ್ಯವಿರುವ ಅಂದಾಜು ಲೋಡ್ ($1)"],[/^Applicable for(?: –|:) (.+)$/,"ಯಾರಿಗೆ ಅನ್ವಯ – $T1"],[/^Choose (LT|HT\/EHT|MC\/MSB)$/,"$1 ಆಯ್ಕೆಮಾಡಿ"],
+[/^Available$/,"ಲಭ್ಯವಿದೆ"],[/^(\d+) in stock$/,"$1 ದಾಸ್ತಾನಿದೆ"],[/^at (.+)$/,"$1 ನಲ್ಲಿ"],[/^\((Postpaid|Prepaid)\) × (\d+) needed$/,"($T1) × $2 ಬೇಕು"],[/^Connection (\d+) \(primary\)$/,"ಸಂಪರ್ಕ $1 (ಪ್ರಾಥಮಿಕ)"],[/^Connection (\d+)$/,"ಸಂಪರ್ಕ $1"],[/^Delete row (\d+)$/,"ಸಾಲು $1 ಅಳಿಸಿ"],[/^Primary connection row (\d+)$/,"ಪ್ರಾಥಮಿಕ ಸಂಪರ್ಕ ಸಾಲು $1"],
+[/^(₹[\d,.]+) × (\d+) connections?$/,"$1 × $2 ಸಂಪರ್ಕ"],[/^(₹[\d,.]+) per kW × ([\d.]+) kW$/,"ಪ್ರತಿ kW ಗೆ $1 × $2 kW"],[/^Used ([\d.]+) MB of 4 MB$/,"4 MB ಯಲ್ಲಿ $1 MB ಬಳಸಲಾಗಿದೆ"],
+[/^Upload any one document for each mandatory \(\*\) category\. Allowed types: (.+)\. Maximum total size: 4 MB\.$/,"ಪ್ರತಿ ಕಡ್ಡಾಯ (*) ವರ್ಗಕ್ಕೆ ಯಾವುದಾದರೂ ಒಂದು ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ಅನುಮತಿಸಿದ ಪ್ರಕಾರಗಳು: $1. ಒಟ್ಟು ಗರಿಷ್ಠ ಗಾತ್ರ: 4 MB."],
+[/^(.+) \((\d+ KB)\) · location read$/,"$1 ($2) · ಸ್ಥಳ ಓದಲಾಗಿದೆ"],[/^No location found in the geo-tagged photo (.+)\. Use your current location, or search\/choose on the map\.$/,"ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋದಲ್ಲಿ ಸ್ಥಳ ಸಿಗಲಿಲ್ಲ: $1. ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಸ್ಥಳ ಬಳಸಿ, ಅಥವಾ ನಕ್ಷೆಯಲ್ಲಿ ಹುಡುಕಿ/ಆಯ್ಕೆಮಾಡಿ."],[/^No location found in (.+)\.$/,"$1 ನಲ್ಲಿ ಸ್ಥಳ ಸಿಗಲಿಲ್ಲ."],[/^Geo-tagged photo: (.+)$/,"ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋ: $1"],[/^Pin moved to (.+)\. Drag it to the building if needed\.$/,"ಪಿನ್ ಸರಿಸಲಾಗಿದೆ: $1. ಅಗತ್ಯವಿದ್ದರೆ ಕಟ್ಟಡದ ಮೇಲೆ ಎಳೆಯಿರಿ."],[/^Location read from the geo-tagged photo (.+)$/,"ಜಿಯೋ-ಟ್ಯಾಗ್ ಫೋಟೋದಿಂದ ಸ್ಥಳ ಓದಲಾಗಿದೆ: $1"],
+[/^View (.+)$/,"$T1 ನೋಡಿ"],[/^Choose file for (.+)$/,"$T1: ಕಡತ ಆಯ್ಕೆಮಾಡಿ"],[/^Selected: (.+)$/,"ಆಯ್ಕೆಯಾದದ್ದು: $1"],[/^Upload: (.+)\.$/,(m,r)=>"ಅಪ್‌ಲೋಡ್ ಮಾಡಿ: "+r.split(", ").map(x=>tr(x)||x).join(", ")+"."],[/^File type (.+) is not allowed\. Use (.+)\.$/,"$1 ಪ್ರಕಾರದ ಕಡತಕ್ಕೆ ಅನುಮತಿಯಿಲ್ಲ. ಇವನ್ನು ಬಳಸಿ: $2."],
+[/^Enter at least (\d+) characters\.$/,"ಕನಿಷ್ಠ $1 ಅಕ್ಷರ ನಮೂದಿಸಿ."],[/^Use at most (\d+) characters\.$/,"ಗರಿಷ್ಠ $1 ಅಕ್ಷರ ಬಳಸಿ."],[/^(.+) must be (\d+) to (\d+) characters\.$/,"$T1 $2 ರಿಂದ $3 ಅಕ್ಷರಗಳಿರಬೇಕು."],[/^(.+) can only have letters, numbers, \/ and -\.$/,"$T1: ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳು, ಅಂಕಿಗಳು, / ಮತ್ತು - ಮಾತ್ರ ಇರಬಹುದು."],[/^(.+) must be between (\d+) and (\d+)\.$/,"$T1 $2 ರಿಂದ $3 ರ ನಡುವೆ ಇರಬೇಕು."],[/^(.+) can't be negative\.$/,"$T1 ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು."],[/^Enter a number with up to (\d) decimal places\.$/,"ಗರಿಷ್ಠ $1 ದಶಮಾಂಶ ಸ್ಥಾನಗಳ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ."],[/^(.+) must be at least ([\d.]+)\.$/,"$T1 ಕನಿಷ್ಠ $2 ಇರಬೇಕು."],[/^(.+) can't be more than ([\d.,]+)\.$/,"$T1 $2 ಮೀರಬಾರದು."],[/^(.+) must be more than 0\.$/,"$T1 0 ಗಿಂತ ಹೆಚ್ಚಿರಬೇಕು."],[/^(.+) has passed\. Enter today's date or a later one\.$/,"$T1 ಮುಗಿದಿದೆ. ಇಂದಿನ ಅಥವಾ ಮುಂದಿನ ದಿನಾಂಕ ನಮೂದಿಸಿ."],[/^(.+) can't be in the future\.$/,"$T1 ಮುಂದಿನ ದಿನಾಂಕವಾಗಿರಬಾರದು."],
+[/^PAN Number doesn't match the PAN given as ID Number in Personal Details \((.+)\)\.$/,"ಪ್ಯಾನ್ ಸಂಖ್ಯೆಯು ವೈಯಕ್ತಿಕ ವಿವರಗಳಲ್ಲಿ ನೀಡಿದ ಪ್ಯಾನ್‌ಗೆ ($1) ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ."],[/^Pincode (\d+) is in (.+?)( district)?\. Correct the (District|City) or the Pincode\.$/,(m,p,d,x,w)=>`ಪಿನ್‌ಕೋಡ್ ${p} ${tr(d)||d} ವ್ಯಾಪ್ತಿಯಲ್ಲಿದೆ. ${tr(w)} ಅಥವಾ ಪಿನ್‌ಕೋಡ್ ಸರಿಪಡಿಸಿ.`],[/^Single Phase is for loads up to 5 kW\. Choose Three Phase for ([\d.]+) kW\.$/,"ಸಿಂಗಲ್ ಫೇಸ್ 5 kW ವರೆಗಿನ ಲೋಡ್‌ಗೆ ಮಾತ್ರ. $1 kW ಗೆ ತ್ರೀ ಫೇಸ್ ಆಯ್ಕೆಮಾಡಿ."],
+[/^Fill in all required columns in row (\d+)\.$/,"ಸಾಲು $1 ರಲ್ಲಿ ಎಲ್ಲಾ ಕಡ್ಡಾಯ ಅಂಕಣಗಳನ್ನು ಭರ್ತಿ ಮಾಡಿ."],[/^Row (\d+): (.+)$/,"ಸಾಲು $1: $T2"],[/^The total load is ([\d.]+) kW\. Janasnehi Vidyuth Sevegalu is only for a total load below 18 kW\.$/,"ಒಟ್ಟು ಲೋಡ್ $1 kW. ಜನಸ್ನೇಹಿ ವಿದ್ಯುತ್ ಸೇವೆಗಳು ಒಟ್ಟು 18 kW ಗಿಂತ ಕಡಿಮೆ ಲೋಡ್‌ಗೆ ಮಾತ್ರ."],[/^The connection rows add up to (\d+) meter connections?, but Number of meter connections required is (\d+) .+$/,"ಸಂಪರ್ಕ ಸಾಲುಗಳ ಮೊತ್ತ $1, ಆದರೆ ಅರ್ಜಿಯ ವಿವರಗಳಲ್ಲಿ ಅಗತ್ಯ ಮೀಟರ್ ಸಂಪರ್ಕಗಳು $2. ಸಾಲು ಸೇರಿಸಿ ಅಥವಾ ತೆಗೆಯಿರಿ, ಅಥವಾ ಅದೇ ವಿವರಗಳ ಸಂಖ್ಯೆಯನ್ನು ಬದಲಾಯಿಸಿ."],
+[/^"(.+)": (.+)$/,'"$1": $T2'],[/^Sample section office (\d)$/,"ಮಾದರಿ ಶಾಖಾ ಕಚೇರಿ $1"],[/^· (Temporary|Permanent)\. You'll enter all the details yourself\.$/,"· $T1. ಎಲ್ಲಾ ವಿವರಗಳನ್ನು ನೀವೇ ನಮೂದಿಸಬೇಕು."],[/^(.+) \(✓ verified by OTP\)$/,"$1 (✓ ಒಟಿಪಿ ಮೂಲಕ ಪರಿಶೀಲಿಸಲಾಗಿದೆ)"],[/^SMS to (.+)$/,"ಎಸ್‌ಎಂಎಸ್: $1"],[/^Email to (.+)$/,"ಇಮೇಲ್: $1"],
+[/^BESCOM: Dear (.+), your application for a New Connection has been submitted\. Request ID:$/,"ಬೆಸ್ಕಾಂ: ಪ್ರಿಯ $1, ಹೊಸ ಸಂಪರ್ಕಕ್ಕಾಗಿ ನಿಮ್ಮ ಅರ್ಜಿ ಸಲ್ಲಿಕೆಯಾಗಿದೆ. ಕೋರಿಕೆ ಐಡಿ:"],[/^Subject: New Connection application submitted – Request ID (.+)$/,"ವಿಷಯ: ಹೊಸ ಸಂಪರ್ಕದ ಅರ್ಜಿ ಸಲ್ಲಿಕೆಯಾಗಿದೆ – ಕೋರಿಕೆ ಐಡಿ $1"],[/^Dear (.+), your OTP to submit the New Connection application is$/,"ಪ್ರಿಯ $1, ಹೊಸ ಸಂಪರ್ಕದ ಅರ್ಜಿ ಸಲ್ಲಿಸಲು ನಿಮ್ಮ ಒಟಿಪಿ"],[/^Dear (.+),$/,"ಪ್ರಿಯ $1,"],[/^Your application for a New Connection \((.+)\) was submitted on (.+)\.$/,"ಹೊಸ ಸಂಪರ್ಕಕ್ಕಾಗಿ ನಿಮ್ಮ ಅರ್ಜಿ ($T1) $2 ರಂದು ಸಲ್ಲಿಕೆಯಾಗಿದೆ."],[/^Request ID:$/,"ಕೋರಿಕೆ ಐಡಿ:"],[/^\. Quote it when you contact BESCOM or the Section Office(.*)\.$/,". ಬೆಸ್ಕಾಂ ಅಥವಾ ಶಾಖಾ ಕಚೇರಿಯನ್ನು$1 ಸಂಪರ್ಕಿಸುವಾಗ ಇದನ್ನು ತಿಳಿಸಿ."],
+[/^(.+?) ?- ?(LT\d\w*)$/,"$T1 - $2"],[/^≈?× (\d+)$/,"× $1"]
+];
+/* Labels that only appear inside error messages */
+Object.assign(KN,{"Required Voltage (from the phase)":"ಅಗತ್ಯ ವೋಲ್ಟೇಜ್ (ಫೇಸ್‌ನಿಂದ)","No. of connections with same details: fixed at 1 for the primary connection":"ಅದೇ ವಿವರಗಳ ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ: ಪ್ರಾಥಮಿಕ ಸಂಪರ್ಕಕ್ಕೆ 1 ನಿಗದಿ","Close applicable for details":"ಅನ್ವಯ ವಿವರಗಳನ್ನು ಮುಚ್ಚಿ","Upload the Geo-Tagged Building/Site photo":"ಜಿಯೋ-ಟ್ಯಾಗ್ ಮಾಡಿದ ಕಟ್ಟಡ/ನಿವೇಶನದ ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ","Site area":"ನಿವೇಶನದ ವಿಸ್ತೀರ್ಣ","Built-up area":"ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣ","Stilt floor area":"ಸ್ಟಿಲ್ಟ್ ಮಹಡಿ ವಿಸ್ತೀರ್ಣ","No. of connections":"ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ","Property Tax ID":"ಆಸ್ತಿ ತೆರಿಗೆ ಐಡಿ","The licence expiry date":"ಪರವಾನಗಿ ಮುಕ್ತಾಯ ದಿನಾಂಕ","The permit validity date":"ಪರವಾನಗಿ ಮಾನ್ಯತೆ ದಿನಾಂಕ"});
+/* Whole paragraphs with bold words or links inside: [how the English text starts, Kannada HTML] */
+const KH=[
+["Fields marked * are mandatory.",'<span class="req">*</span> ಗುರುತಿನ ಕ್ಷೇತ್ರಗಳು ಕಡ್ಡಾಯ. ದಯವಿಟ್ಟು ವಿವರಗಳನ್ನು ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರಗಳಲ್ಲಿ ನಮೂದಿಸಿ.'],
+["Choose the number of meter connections required, or select Single Connection or Multiple Connection. Select ⓘ","ಅಗತ್ಯವಿರುವ ಮೀಟರ್ ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ <b>ಏಕ ಸಂಪರ್ಕ</b> ಅಥವಾ <b>ಬಹು ಸಂಪರ್ಕ</b> ಆಯ್ಕೆಮಾಡಿ. ಯಾವುದು ಯಾರಿಗೆ ಅನ್ವಯ ಎಂದು ನೋಡಲು <b>ⓘ</b> ಒತ್ತಿ."],
+["Choose the number of meter connections required, or select Single Connection or Multiple Connection. Then","ಅಗತ್ಯವಿರುವ ಮೀಟರ್ ಸಂಪರ್ಕಗಳ ಸಂಖ್ಯೆ ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ <b>ಏಕ ಸಂಪರ್ಕ</b> ಅಥವಾ <b>ಬಹು ಸಂಪರ್ಕ</b> ಆಯ್ಕೆಮಾಡಿ. ನಂತರ ಸಂಪರ್ಕದ ವಿಧ ಆಯ್ಕೆಮಾಡಿ: 1 ಮೀಟರ್ ಆದರೆ <b>LT</b> ಅಥವಾ <b>HT/EHT</b>; 2 ಅಥವಾ ಹೆಚ್ಚು ಆದರೆ <b>MC/MSB</b> ಆಯ್ಕೆಯಾಗುತ್ತದೆ. ಯಾವುದು ಯಾರಿಗೆ ಅನ್ವಯ ಎಂದು ನೋಡಲು <b>ⓘ</b> ಒತ್ತಿ."],
+["✓ All details of the temporary connection have been filled in.",'✓ ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕದ ಎಲ್ಲಾ ವಿವರಗಳನ್ನು ಭರ್ತಿ ಮಾಡಲಾಗಿದೆ. <b>ಅರ್ಜಿದಾರರ ಹೆಸರು</b> ಮತ್ತು <b>ಫೋನ್ ಸಂಖ್ಯೆ</b> ಹೊರತುಪಡಿಸಿ ಯಾವುದನ್ನೂ ಮುಂದಿನ ಹಂತಗಳಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು. <span class="tbd">ಮಾದರಿ ಮಾಹಿತಿ</span>'],
+["Check your answers. Select Edit","ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಸಲ್ಲಿಸುವ ಮೊದಲು ಏನಾದರೂ ಸರಿಪಡಿಸಲು <b>ತಿದ್ದಿ</b> ಆಯ್ಕೆಮಾಡಿ."],
+["Self-declaration (KERC Conditions of Supply, Clause 43.00):",'<b>ಸ್ವಯಂ ಘೋಷಣೆ (ಕೆಇಆರ್‌ಸಿ ಪೂರೈಕೆ ಷರತ್ತುಗಳು, ಷರತ್ತು 43.00):</b> ಕಟ್ಟಡವನ್ನು ಮಂಜೂರಾತಿ ನಕ್ಷೆಯ ಪ್ರಕಾರ ನಿರ್ಮಿಸಲಾಗಿದೆ ಮತ್ತು ಮೇಲೆ ನೀಡಿದ ಮಹಡಿಗಳ ಸಂಖ್ಯೆ ಹಾಗೂ ಮಹಡಿವಾರು ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣಗಳು ಸರಿಯಾಗಿವೆ ಎಂದು ನಾನು ಘೋಷಿಸುತ್ತೇನೆ. ಪರಿಶೀಲನೆಯ ವೇಳೆ ಯಾವುದೇ ವ್ಯತ್ಯಾಸ ಕಂಡುಬಂದರೆ, ಕೆಇಆರ್‌ಸಿ ಪೂರೈಕೆ ಷರತ್ತುಗಳ ಷರತ್ತು 43.00 ರ ಅಡಿಯಲ್ಲಿ, ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಮಂಜೂರಾದ ನಂತರವೂ ಸೇರಿದಂತೆ ಯಾವುದೇ ಹಂತದಲ್ಲಿ ನನ್ನ ಅರ್ಜಿಯನ್ನು ತಿರಸ್ಕರಿಸಲಾಗುತ್ತದೆ ಅಥವಾ ಸಂಪರ್ಕವನ್ನು ಕಡಿತಗೊಳಿಸಲಾಗುತ್ತದೆ ಎಂದು ನಾನು ಅರ್ಥಮಾಡಿಕೊಂಡಿದ್ದೇನೆ.<span class="req">*</span>'],
+["I/We have read and agree to the Declaration",'ನಾನು/ನಾವು <a href="#" class="dlink" data-act="declPdf">ಘೋಷಣೆಯನ್ನು</a> <span class="hint">(PDF, ಇಂಗ್ಲಿಷ್)</span> ಓದಿದ್ದೇವೆ ಮತ್ತು ಒಪ್ಪುತ್ತೇವೆ.<span class="req">*</span>'],
+["Ownership Disclaimer:",'<b>ಮಾಲೀಕತ್ವ ಹಕ್ಕುನಿರಾಕರಣೆ:</b> ಕೆಇಆರ್‌ಸಿ ಪೂರೈಕೆ ಷರತ್ತುಗಳ ಪ್ರಕಾರ, ವಿದ್ಯುತ್ ಪೂರೈಕೆಯ ಮಂಜೂರಾತಿಯು ಆಸ್ತಿಯ ಕಾನೂನುಬದ್ಧ ಹಕ್ಕು ಅಥವಾ ಮಾಲೀಕತ್ವವನ್ನು ನೀಡುವುದಿಲ್ಲ ಅಥವಾ ದೃಢೀಕರಿಸುವುದಿಲ್ಲ ಎಂದು ನಾನು ಅರ್ಥಮಾಡಿಕೊಂಡಿದ್ದೇನೆ. ಆಸ್ತಿಯ ಮಾಲೀಕತ್ವ ಅಥವಾ ಹಕ್ಕಿನ ಕುರಿತ ಯಾವುದೇ ವಿವಾದದಿಂದ ಉಂಟಾಗುವ ಸಿವಿಲ್ ವ್ಯಾಜ್ಯ ಅಥವಾ ಕ್ಲೇಮ್‌ನಿಂದ ಬೆಸ್ಕಾಂ ಅನ್ನು ನಾನು ಸಂರಕ್ಷಿಸುತ್ತೇನೆ.<span class="req">*</span>']
+];
+const JVS_TERMS_KN=`<h4>ಹೊಸ ಸಂಪರ್ಕಕ್ಕೆ ಅರ್ಹತೆ</h4>
+<ol><li>ಜನಸ್ನೇಹಿ ವಿದ್ಯುತ್ ಸೇವೆಗಳು (ತ್ವರಿತ ಸೇವೆ) ಅರ್ಜಿಯನ್ನು ಆನ್‌ಲೈನ್ ಮೂಲಕ ಅಥವಾ ಬೆಸ್ಕಾಂ ಉಪವಿಭಾಗ ಕಚೇರಿಗಳಲ್ಲಿ ಆಫ್‌ಲೈನ್ ಮೂಲಕ ನೋಂದಾಯಿಸಬಹುದು.</li>
+<li>ಜನಸ್ನೇಹಿ ವಿದ್ಯುತ್ ಸೇವೆಗಳು 18 KW ವರೆಗಿನ (18 KW ಹೊರತುಪಡಿಸಿ) LT1 ಗೃಹ ಬಳಕೆ ಮತ್ತು LT3 ವಾಣಿಜ್ಯ ದರಪಟ್ಟಿಗೆ ಮಾತ್ರ, ಈ ಕೆಳಗಿನ ಸೇವೆಗಳಿಗೆ ಅನ್ವಯಿಸುತ್ತವೆ:
+<ol type="a"><li>ಹೊಸ ಸಂಪರ್ಕ (ಏಕ ಮತ್ತು ಬಹು ಸಂಪರ್ಕಗಳು)</li><li>ಈಗಿರುವ ಕಟ್ಟಡಕ್ಕೆ ಟ್ಯಾಪಿಂಗ್ ಸಂಪರ್ಕ</li><li>ಲೋಡ್ ಹೆಚ್ಚಳ</li><li>ಲೋಡ್ ಕಡಿತ</li></ol></li></ol>
+<h4 class="red">ಸೂಚನೆ: ಈ ಕೆಳಗಿನ ಅರ್ಜಿಗಳು ಜನಸ್ನೇಹಿ ವಿದ್ಯುತ್ ಸೇವೆಗಳ ಅಡಿಯಲ್ಲಿ ಅರ್ಹವಲ್ಲ</h4>
+<ol type="a"><li>ಲೈನ್ ವಿಸ್ತರಣೆ ಅಥವಾ ವಿದ್ಯುತ್ ಜಾಲದ ಮಾರ್ಪಾಡು ಅಗತ್ಯವಿರುವ ಆವರಣಗಳು.</li><li>15 ಮೀಟರ್‌ಗಿಂತ ಹೆಚ್ಚು ಎತ್ತರ ಮತ್ತು 500 ಚದರ ಮೀಟರ್‌ಗಿಂತ ಹೆಚ್ಚು ಒಟ್ಟು ತಳಪಾಯ ವಿಸ್ತೀರ್ಣವಿರುವ ಕಟ್ಟಡಗಳು.</li>
+<li>ಸ್ವಾಧೀನಾನುಭವ ಪ್ರಮಾಣಪತ್ರ (OC) ಅಗತ್ಯವಿರುವ ಆವರಣಗಳು.</li><li>ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಷರತ್ತುಗಳ ಷರತ್ತು 9 ಅನ್ವಯಿಸುವ ಕಟ್ಟಡಗಳು.</li><li>ಅನಧಿಕೃತ, ಕಂದಾಯ ಮತ್ತು ಕೈಬಿಟ್ಟ ಬಡಾವಣೆಗಳಲ್ಲಿನ ಸಂಪರ್ಕಗಳ ಅರ್ಜಿಗಳು.</li>
+<li>HT ವರ್ಗ.</li><li>ವೈರಿಂಗ್ / ಮೀಟರ್ ಬೋರ್ಡ್ / ಸರ್ವೀಸ್ ಮೇನ್ ಕೇಬಲ್ ಅಪೂರ್ಣವಾಗಿರುವ ಆವರಣಗಳು.</li></ol>
+<h4>ಜನಸ್ನೇಹಿ ವಿದ್ಯುತ್ ಸೇವೆಗಳು ಈ ಸೇವೆಗಳಿಗೂ ಅನ್ವಯಿಸುತ್ತವೆ</h4><ol type="a"><li>ಹೆಸರು ಬದಲಾವಣೆ</li><li>ದರಪಟ್ಟಿ ಬದಲಾವಣೆ</li></ol>
+<h4>ಅರ್ಜಿಗಳಿಗೆ</h4>
+<p><b>1. ಆನ್‌ಲೈನ್ ಮೂಲಕ ನೋಂದಾಯಿಸಿದ್ದಲ್ಲಿ:</b> ಕೆಇಆರ್‌ಸಿ ನಿಯಮಗಳ ಷರತ್ತು 4.02(ii) ರಲ್ಲಿ ಸೂಚಿಸಿದ ದಾಖಲೆಗಳ ನಕಲು ಪ್ರತಿಗಳನ್ನು, ಕ್ಷೇತ್ರ ಅಧಿಕಾರಿಯ ಸ್ಥಳ ಪರಿಶೀಲನೆಯ ವೇಳೆ ಮೂಲ ದಾಖಲೆಗಳೊಂದಿಗೆ ಸಲ್ಲಿಸಬೇಕು.</p>
+<p><b>2. ಉಪವಿಭಾಗ ಕಚೇರಿಯಲ್ಲಿ ಆಫ್‌ಲೈನ್ ಮೂಲಕ ನೋಂದಾಯಿಸಿದ್ದಲ್ಲಿ:</b> ಕೆಇಆರ್‌ಸಿ ನಿಯಮಗಳ ಷರತ್ತು 4.02 (ii) ರಲ್ಲಿ ಸೂಚಿಸಿದ ದಾಖಲೆಗಳ ನಕಲು ಪ್ರತಿಗಳನ್ನು, ಉಪವಿಭಾಗ ಕಚೇರಿಯಲ್ಲಿ ಪರಿಶೀಲನೆಗಾಗಿ ಮೂಲ ದಾಖಲೆಗಳೊಂದಿಗೆ ಸಲ್ಲಿಸಬೇಕು.</p>
+<h4>ಈ ಕೆಳಗಿನವುಗಳನ್ನು ಪಾಲಿಸಿದ ನಂತರವೇ ಜನಸ್ನೇಹಿ ವಿದ್ಯುತ್ ಸೇವೆ ಒದಗಿಸಲಾಗುವುದು</h4>
+<ol type="a"><li>ಹೊಸ ಸಂಪರ್ಕದ ಸಂದರ್ಭದಲ್ಲಿ, ತಾತ್ಕಾಲಿಕ ಸಂಪರ್ಕ ಪಡೆದಿದ್ದರೆ ಅದನ್ನು ಹಿಂತಿರುಗಿಸಬೇಕು.</li><li>ಈಗಿರುವ ಕಟ್ಟಡದ ಸಂದರ್ಭದಲ್ಲಿ, ಸ್ಥಳ ಪರಿಶೀಲನೆಯಲ್ಲಿ ಕಂಡುಬಂದ ಬಾಕಿ ಮತ್ತು ಹೆಚ್ಚುವರಿ ಬೇಡಿಕೆ ಶುಲ್ಕಗಳನ್ನು ಅರ್ಜಿದಾರರು ಪಾವತಿಸಬೇಕು.</li>
+<li>ಕೆಇಆರ್‌ಸಿ ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಷರತ್ತುಗಳ ಷರತ್ತು 4.03 ರ ಪ್ರಕಾರ ಅನ್ವಯವಾಗುವ ಎಲ್ಲಾ ಠೇವಣಿ/ಶುಲ್ಕಗಳ ಪಾವತಿ.</li><li>ಪೂರೈಕೆ ಷರತ್ತುಗಳ ಷರತ್ತು 32 ರ ಪ್ರಕಾರ ಅರ್ಜಿದಾರರಿಂದ ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಒಪ್ಪಂದ.</li>
+<li>ಪೂರೈಕೆ ಷರತ್ತುಗಳ ಷರತ್ತು 4.03 (ii) (d) ಪ್ರಕಾರ ಗುತ್ತಿಗೆದಾರರ ಪೂರ್ಣಗೊಳಿಸುವಿಕೆ-ಹಾಗೂ-ಪರೀಕ್ಷಾ ವರದಿ ಮತ್ತು ವೈರಿಂಗ್ ನಕ್ಷೆ.</li>
+<li>1200 ಚದರ ಅಡಿ ನಿವೇಶನದಲ್ಲಿ ನಿರ್ಮಿಸಿದ, 600 ಚದರ ಅಡಿ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣದ ಹೊಸ ವಸತಿ ಕಟ್ಟಡಗಳಿಗೆ, ಅರ್ಜಿ ನೋಂದಣಿಗೆ ಮೊದಲು "ಸೌರ ಜಲತಾಪಕ ವ್ಯವಸ್ಥೆ" ಅಳವಡಿಸಿರುವ ಬಗ್ಗೆ ಕಡ್ಡಾಯವಾಗಿ ಮುಚ್ಚಳಿಕೆ ನೀಡಬೇಕು; ಹಾಗೂ ಕೆಇಆರ್‌ಸಿ ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಷರತ್ತುಗಳ ಷರತ್ತು 4.03 ರ ಇತರ ಷರತ್ತುಗಳನ್ನು ಪಾಲಿಸಬೇಕು.</li></ol>
+<p class="red"><b>ಸಂಬಂಧಪಟ್ಟ ಉಪವಿಭಾಗ ಕಚೇರಿಗೆ ಭೇಟಿ ನೀಡಿ ದಾಖಲೆಗಳನ್ನು (ಗುರುತು ಮತ್ತು ವಿಳಾಸ ಪುರಾವೆ) ಪರಿಶೀಲಿಸಿಕೊಂಡ ನಂತರವೇ ಅರ್ಜಿ ಪೂರ್ಣಗೊಳ್ಳುತ್ತದೆ.</b></p>
+<p>ಮೇಲಿನ ಅರ್ಹತಾ ಮಾನದಂಡಗಳನ್ನು ಪಾಲಿಸದ ಕಾರಣ ಅರ್ಜಿ ತಿರಸ್ಕೃತವಾದರೆ, ಅಥವಾ ಲೋಡ್, ದರಪಟ್ಟಿ ಮತ್ತು ಹೆಸರಿಗೆ ಸಂಬಂಧಿಸಿದ ಮಾರ್ಪಾಡಿನ ಕೋರಿಕೆಯನ್ನು ಪರಿಗಣಿಸದೆ ಅರ್ಜಿ ತಿರಸ್ಕೃತವಾದರೆ, ನೋಂದಣಿ ಮತ್ತು ಜಿಎಸ್‌ಟಿ ಮೊತ್ತ ಹೊರತುಪಡಿಸಿ ಇತರ ಎಲ್ಲಾ ಠೇವಣಿಗಳು (MSD, AISD) ಮತ್ತು ಕಂದಾಯೇತರ ಶುಲ್ಕಗಳನ್ನು (SLC ಮತ್ತು ASLC) ಮರುಪಾವತಿಸಲಾಗುವುದು; ಉಳಿದ ಎಲ್ಲಾ ಶುಲ್ಕಗಳನ್ನು ಮುಟ್ಟುಗೋಲು ಹಾಕಿಕೊಳ್ಳಲಾಗುವುದು.</p>
+<p>ಅರ್ಜಿದಾರರು ವಿದ್ಯುತ್ ಪೂರೈಕೆ ಪಡೆಯಲು ಇಚ್ಛಿಸದಿದ್ದರೆ ಮತ್ತು ಒಪ್ಪಂದ ಮಾಡಿಕೊಳ್ಳದಿದ್ದರೆ, ಕೆಇಆರ್‌ಸಿ ಷರತ್ತು 4.03 ರ ಟಿಪ್ಪಣಿಯ ಪ್ರಕಾರ ಪರವಾನಗಿದಾರರು ಒಟ್ಟು ಮೊತ್ತದ 10% ಕಡಿತಗೊಳಿಸಿ ಉಳಿದ ಮೊತ್ತವನ್ನು ಮರುಪಾವತಿಸಬೇಕು.</p>`;
+/* Kannada for one text, or null when there is none */
+function tr(s){
+  const t=String(s).replace(/\s+/g," ").trim();if(!t||!/[A-Za-z]/.test(t)&&!/m²/.test(t))return null;
+  if(Object.prototype.hasOwnProperty.call(KN,t))return KN[t];
+  for(const [r,b] of KP){const m=t.match(r);if(m)return typeof b==="function"?b(...m):b.replace(/\$(T?)(\d)/g,(_,T,n)=>T?(tr(m[n])||m[n]):(m[n]??""));}
+  let m=t.match(/^(.+?) ?\*$/);if(m){const x=tr(m[1]);return x&&x+" *";}
+  m=t.match(/^([^A-Za-z0-9₹("'.=]+ )(.+)$/);if(m&&m[1]!=="· "){const x=tr(m[2]);return x&&m[1]+x;}
+  if(t.includes(" · ")){let any=false;const x=t.split(" · ").map(p=>{const y=tr(p);if(y)any=true;return y||p;}).join(" · ");return any?x:null;}
+  return null;}
+const T=s=>LANG==="kn"?tr(s)||s:s;
+const TR_ATTR=["placeholder","title","aria-label"],TR_SKIP="script,style,body [lang],.notr";
+function trNode(n){if(n.__kn!==undefined&&n.nodeValue===n.__kn)return;const v=n.nodeValue,x=tr(v);if(!x)return;
+  n.__en=v;n.__kn=v.match(/^\s*/)[0]+x+v.match(/\s*$/)[0];n.nodeValue=n.__kn;}
+function trAttrs(e){TR_ATTR.forEach(a=>{const v=e.getAttribute(a);if(!v)return;const o=e.__at||(e.__at={});if(o[a]&&o[a][1]===v)return;const x=tr(v);if(x){o[a]=[v,x];e.setAttribute(a,x);}});}
+function trTree(root){
+  if(root.nodeType===3){const p=root.parentElement;if(p&&!p.closest(TR_SKIP))trNode(root);return;}
+  if(root.nodeType!==1||root.closest(TR_SKIP))return;
+  [root,...root.querySelectorAll("p,div.hint,label.check>span")].forEach(e=>{if(!e.matches("p,div.hint,label.check>span")||!e.firstElementChild||e.closest(TR_SKIP))return;
+    const t=e.textContent.replace(/\s+/g," ").trim(),h=KH.find(([k])=>t.startsWith(k));if(h){e.__html=e.innerHTML;e.innerHTML=h[1];}});
+  [root,...root.querySelectorAll("*")].forEach(e=>{if(!e.closest(TR_SKIP))trAttrs(e);});
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const L=[];while(w.nextNode())L.push(w.currentNode);
+  L.forEach(n=>{if(n.parentElement&&!n.parentElement.closest(TR_SKIP))trNode(n);});}
+function untrTree(){
+  document.body.querySelectorAll("*").forEach(e=>{if(e.__html!==undefined){e.innerHTML=e.__html;delete e.__html;}
+    if(e.__at){Object.entries(e.__at).forEach(([a,[en,kn]])=>{if(e.getAttribute(a)===kn)e.setAttribute(a,en);});delete e.__at;}});
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode;if(n.__kn!==undefined&&n.nodeValue===n.__kn)n.nodeValue=n.__en;delete n.__kn;delete n.__en;}}
+/* Everything drawn later (steps, errors, dialogs) is translated before it is shown */
+new MutationObserver(ms=>{if(LANG!=="kn")return;ms.forEach(m=>{
+  if(m.type==="childList")m.addedNodes.forEach(n=>{if(n.isConnected)trTree(n);});
+  else if(m.type==="characterData")trTree(m.target);
+  else if(!m.target.closest(TR_SKIP))trAttrs(m.target);});}).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:TR_ATTR});
+const rLang=()=>[["en","English"],["kn","ಕನ್ನಡ"]].map(([v,t])=>`<button type="button" class="lbtn" data-act="lang" data-v="${v}" lang="${v}" aria-pressed="${LANG===v}">${t}</button>`).join("");
+function applyLang(){document.documentElement.lang=LANG;document.getElementById("langSw").innerHTML=rLang();
+  document.title=T("Application for New Connection")+" – "+T(OPT_NAME[OPT]);}
+function setLang(v){if(v===LANG)return;LANG=v;try{localStorage.setItem(LANG_KEY,v);}catch(e){}
+  untrTree();applyLang();renderAll();if(LANG==="kn")trTree(document.body);fitFields();document.querySelector(`.lbtn[data-v="${v}"]`)?.focus({preventScroll:true});}
 
 /* ---------- Coordinates: accepts 12.9758, 12.9758 N, N 12.9758, 12°58'33" N, 12 58 33 N ---------- */
 function parseCoord(raw,kind){
@@ -787,10 +945,9 @@ function tempRecord(id){
   const name=(S.ekyc&&S.ekyc.name)||"Demo Applicant";
   const f={applicantName:name,gender:"Male",email:"applicant@example.com",phType:"Mobile",phone:"9845012345",idType:"PAN",idNum:"ABCDE1234F",
     s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",
-    lat:"13.046000 N",lng:"77.548000 E",stilt:"No",floors:"3",area:"150",areaU:"m²",
+    lat:"13.046000 N",lng:"77.548000 E",stilt:"No",floors:"3",areaIn:"1600",
     billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",nature:"Construction",
-    phase:"Three Phase",volt:"440 V",siteArea:"220",siteAreaU:"m²",
-    lecName:"Ravi Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",
+    phase:"Three Phase",volt:"440 V",siteArea:"2400",
     c_country:"India",c_state:"Karnataka",c_pin:"560013",c_district:"Bengaluru Urban",c_taluk:"Bengaluru North",c_city:"Bengaluru",c_a1:"No. 12, 3rd Cross, HMT Layout",c_a2:"Near Jalahalli Cross"};
   if(S.appType==="HT"){f.psr="Industrial - HT2a";f.loadKw="75";f.volt="11 kV";}
   else if(!isMSB()){f.psr="Domestic-LT1";f.loadKw="7.5";}
@@ -818,15 +975,15 @@ function fld(d){
   const lk=tempLocked(d.k), ro=(val(d.ro)||lk)?"readonly":"";
   let c;
   switch(d.type){
-    case "ro": c=`<input type="text" id="${id}" value="${esc(val(d.value))}" ${d.ph?`placeholder="${esc(d.ph)}"`:""} readonly>`;break;
+    case "ro": c=`<input type="text" id="${id}" value="${esc(T(val(d.value)))}" ${d.ph?`placeholder="${esc(d.ph)}"`:""} readonly>`;break;
     case "select": c=`<select id="${id}" data-k="${d.k}" ${val(d.dis)||lk?"disabled":""}>${opt(val(d.options),v,d.olabel)}</select>`;break;
     case "radio": return `<div class="field ${d.wide?"wide":""}" data-field="${d.k}"><span class="flabel" id="${id}">${d.label}${req}${lk?lockWith(d.k):""}</span><div class="radios" role="radiogroup" aria-labelledby="${id}">${val(d.options).map(o=>`<label class="pill"><input type="radio" name="${d.k}" data-k="${d.k}" value="${esc(o)}" ${o===v?"checked":""} ${lk?"disabled":""}><span>${esc(o)}</span></label>`).join("")}</div>${d.hint?`<div class="hint">${d.hint}</div>`:""}<div class="err"></div></div>`;
     case "check": return `<div class="field wide" data-field="${d.k}"><label class="check"><input type="checkbox" data-k="${d.k}" ${v?"checked":""}><span>${d.label}${req}</span></label>${d.hint?`<div class="hint">${d.hint}</div>`:""}<div class="err"></div></div>`;
     case "file": c=`<input type="file" id="${id}" data-k="${d.k}" accept="${DOC_EXT.join(",")}">${files[d.k]?`<div class="hint">Selected: ${esc(files[d.k].name)} <button class="btn sm view" data-act="viewDoc" data-k="${d.k}">👁 View</button> <button class="btn sm ghost" data-act="delDoc" data-k="${d.k}">Remove</button></div>`:""}`;break;
     case "load": c=`<div class="two"><div><input type="number" min="0" step="0.01" id="${id}" data-k="loadKw" value="${esc(S.f.loadKw??"")}" aria-label="Load in KW" inputmode="decimal"><span class="unit">KW</span></div><div><input type="number" min="0" step="0.01" data-k="loadHp" value="${esc(S.f.loadHp??"")}" aria-label="Load in HP" inputmode="decimal"><span class="unit">HP</span></div></div>`;break;
     default: c=`<input type="${d.type}" id="${id}" data-k="${d.k}" value="${esc(v)}" ${d.im?`inputmode="${d.im}"`:""} ${d.max?`maxlength="${d.max}"`:""} ${d.ph?`placeholder="${esc(val(d.ph))}"`:""} ${d.type==="number"?'step="any" min="0"':""} ${ro}>`;
-      if(d.area){const u=S.f[d.k+"U"]||"m²";c=`<div class="uwrap"><div class="ubox">${c}</div><select class="usel" data-k="${d.k}U" aria-label="Unit for ${esc(d.label)}" ${lk?"disabled":""}>${AREA_UNITS.map(x=>`<option ${x===u?"selected":""}>${x}</option>`).join("")}</select><span class="conv" id="conv_${d.k}" data-conv="area:${d.k}" aria-live="polite">${areaConv(d.k,v)}</span></div>`;}
-      if(d.loadUnit){const u=S.f.loadU||"kW";c=`<div class="uwrap"><div class="ubox">${c}</div><select class="usel" data-k="loadU" aria-label="Unit for ${esc(d.label)}">${["kW","HP"].map(x=>`<option ${x===u?"selected":""}>${x}</option>`).join("")}</select><span class="conv" id="conv_${d.k}" data-conv="load" aria-live="polite">${loadConv(v)}</span></div>`;}
+      if(d.area)c=`<div class="uwrap"><div class="ubox">${c}<span class="unit">sq ft</span></div><span class="conv" id="conv_${d.k}" data-conv="area" aria-live="polite">${areaConv(v)}</span></div>`;
+      if(d.loadUnit)c=`<div class="uwrap"><div class="ubox">${c}<span class="unit">${S.f.loadU||"kW"}</span></div><span class="conv" id="conv_${d.k}" data-conv="load" aria-live="polite">${loadConv(v)}</span></div>`;
       if(d.addon)c=`<div class="phrow">${c}${val(d.addon)}</div>`;
       else if(d.unit)c=`<div class="uwrap"><div class="ubox">${c}<span class="unit">${d.unit}</span></div>${d.conv?`<span class="conv" id="conv_${d.k}" data-conv="${d.conv}" aria-live="polite">${convText(d.conv,v)}</span>`:""}</div>`;
   }
@@ -840,18 +997,21 @@ const FIELD_SIZES=[
  ["sz-l",/^(email|company|voterAuth|c_state)$/],
  ["sz-xl",/^([sc]_a[12]|bodyName|others|tempId)$/]];
 const fieldSize=d=>{if(d.area||d.k==="loadIn"||d.k==="powerGenCap")return "sz-num";const m=FIELD_SIZES.find(([,r])=>r.test(d.k));return m?m[0]:"";};
-/* Areas are entered in square metres; square feet shown alongside (1 m² = 10.7639 sq ft) */
+/* Areas are entered in square feet only. The final value used everywhere (totals, review, PDF, saved data) is in square metres. 1 m² = 10.7639 sq ft */
 const SQFT=10.7639;
-const sqft=v=>v!==""&&v!==undefined&&!isNaN(+v)&&+v>0?`= ${(+v*SQFT).toLocaleString("en-IN",{maximumFractionDigits:2})} sq ft`:"= — sq ft";
 /* Load is entered in kW; HP shown alongside (1 HP = 0.746 kW) */
 const KW_PER_HP=0.746;
 const hp=v=>v!==""&&v!==undefined&&!isNaN(+v)&&+v>0?`= ${(+v/KW_PER_HP).toLocaleString("en-IN",{maximumFractionDigits:2})} HP`:"= — HP";
-const convText=(kind,v)=>kind==="hp"?hp(v):kind==="load"?loadConv(v):String(kind).startsWith("area:")?areaConv(kind.slice(5),v):sqft(v);
-/* Area can be entered in m² or sq ft; the other unit is shown alongside */
-const AREA_UNITS=["m²","sq ft"];
+const convText=(kind,v)=>kind==="hp"?hp(v):kind==="load"?loadConv(v):areaConv(v);
 const fmtA=n=>n.toLocaleString("en-IN",{maximumFractionDigits:2});
-function areaConv(k,v){const u=S.f[k+"U"]||"m²",n=+v;if(!(v!==""&&v!==undefined&&n>0))return u==="m²"?"= — sq ft":"= — m²";return u==="m²"?`= ${fmtA(n*SQFT)} sq ft`:`= ${fmtA(n/SQFT)} m²`;}
-const areaText=k=>{const v=S.f[k];if(!v)return "";const u=S.f[k+"U"]||"m²";return `${v} ${u} (${areaConv(k,v).slice(2)})`;};
+const sqmOf=v=>+v>0?+(+v/SQFT).toFixed(2):0;
+const areaConv=v=>+v>0?`= ${fmtA(sqmOf(v))} m²`:"= — m²";
+const areaText=k=>{const v=S.f[k];return v?`${fmtA(sqmOf(v))} m²`:"";};
+/* Drafts from before areas were in sq ft only: convert the m² values once */
+function areasToSqft(){
+  if(S.f.areaV!==2&&+S.f.area>0&&!Object.keys(S.f).some(k=>/^fl_\d/.test(k)))S.f.areaIn=String(+(+S.f.area*((S.f.areaU||"m²")==="m²"?SQFT:1)).toFixed(2));
+  if(S.f.areaV!==2)Object.keys(S.f).filter(k=>/^(siteArea|fl_(s|\d+))$/.test(k)).forEach(k=>{if((S.f[k+"U"]||"m²")==="m²"&&+S.f[k]>0)S.f[k]=String(+(+S.f[k]*SQFT).toFixed(2));});
+  Object.keys(S.f).forEach(k=>{if(/^(siteArea|area|fl_(s|\d+))U$/.test(k))delete S.f[k];});S.f.areaV=2;}
 /* Fields sit side by side in rows, each as wide as its content. BR starts a new row (layout only: BR is never in the field lists). */
 const BR={br:1};
 const grid=defs=>{const rows=[[]];defs.forEach(d=>{if(d.br){rows.push([]);return;}const h=fld(d);if(h)rows[rows.length-1].push(h);});
@@ -909,15 +1069,7 @@ const idMatch=(type,label,v)=>S.f.idType===type&&S.f.idNum&&normId(S.f.idNum)!==
   ?`${label} doesn't match the ${type} given as ID Number in Personal Details (${normId(S.f.idNum)}).`:null;
 const vEpic=v=>EPIC[0].test(v.toUpperCase().replace(/\s/g,""))?null:EPIC[1];
 /* Requested load must match the chosen type (limits follow the eligibility text) */
-const vArea=(label,k)=>v=>{const m=vNum(label,0.01,100000000)(v);if(m)return m;const u=(k?S.f[k+"U"]:"m²")||"m²",m2=u==="m²"?+v:+v/SQFT;
-  return m2<1?`${label} must be at least 1 m² (10.76 sq ft).`:m2>1000000?`${label} can't be more than 10,00,000 m².`:null;};
-/* Area in m² from a value and its unit field */
-const m2Of=k=>{const v=+S.f[k];if(!(v>0))return NaN;return (S.f[k+"U"]||"m²")==="m²"?v:v/SQFT;};
-/* Built-up area can't be more than site area × number of floors */
-const builtVsSite=()=>{const b=m2Of("area"),s=m2Of("siteArea"),n=parseInt(S.f.floors);if(isNaN(b)||isNaN(s)||!(n>0))return null;
-  const cap=s*n;return b>cap*1.0001?`Total built up area (${+b.toFixed(2)} m²) can't be more than Area of Site × Total No of Floors (${+s.toFixed(2)} m² × ${n} = ${+cap.toFixed(2)} m²). Check both areas and the number of floors.`:null;};
-const siteCapHint=()=>{const b=m2Of("area"),n=parseInt(S.f.floors);if(isNaN(b)||!(n>0))return "";const m=b/n;return ` At least ${+m.toFixed(2)} m² (${+(m*SQFT).toFixed(2)} sq ft): Total built up area ÷ Total No of Floors.`;};
-const builtCapHint=()=>{const s=m2Of("siteArea"),n=parseInt(S.f.floors);if(isNaN(s)||!(n>0))return "";const c=s*n;return ` Up to ${+c.toFixed(2)} m² (${+(c*SQFT).toFixed(2)} sq ft): Area of Site × Total No of Floors.`;};
+const vArea=label=>v=>vNum(label,0,Infinity)(v)||(+v>0?null:`${label} must be more than 0.`);
 const vLoad=v=>vNum("Load",0.01,100000)(v)||(isA()&&+v>=JVS_MAX_KW?"Janasnehi Vidyuth Sevegalu is only for loads below 18 kW.":null)||(S.appType==="LT"&&+v>50?"LT is for loads up to 50 kW (67 HP). Choose HT/EHT in Application Details for a higher load."
   :S.appType==="HT"&&+v<=50?"HT/EHT is for loads above 50 kW (67 HP). Choose LT in Application Details for a lower load.":null);
 const vOthers=v=>{const parts=v.split(",").map(x=>x.trim());if(parts.some(x=>!x))return "Remove the empty name between commas.";
@@ -988,7 +1140,7 @@ function psrOptions(){
   return LT_LIST.filter(o=>!/LT-?7/i.test(o));
 }
 /* A tariff (and its Nature of Business) left over from another term or type is cleared */
-function fixPsr(){if(S.f.psr&&!psrOptions().includes(S.f.psr))delete S.f.psr;if(S.f.nature&&!natureOptions().includes(S.f.nature))delete S.f.nature;}
+function fixPsr(){delete S.f.purpose;if(S.f.psr&&!psrOptions().includes(S.f.psr))delete S.f.psr;if(S.f.nature&&!natureOptions().includes(S.f.nature))delete S.f.nature;}
 const isBBMP=()=>(S.f.premise||"").startsWith("BBMP");
 const secOptions=()=>SECTIONS[S.f.subdiv]||(S.f.subdiv?SAMPLE.map(s=>s.replace("option","section office")):[]);
 const premiseDefs=()=>[
@@ -1024,10 +1176,10 @@ const miscDefs=()=>[
  F("scheme","Government Scheme","select",{options:SAMPLE,tbd:1,show:()=>!isA()&&!isMSB()}),
  F("funding","Funding Agency","select",{options:SAMPLE,tbd:1,show:()=>!isA()&&!isMSB()}),
  F("nature","Nature of Business/Activity","select",{req:1,options:()=>natureOptions()}),
- isA()?F("loadKw","Requested Load","select",{req:1,options:JVS_LOADS,olabel:loadLabel,unit:"kW",check:vLoad,show:()=>!isMSB(),hint:()=>S.f.loadKw?hp(S.f.loadKw):""}):
- F("loadIn","Requested Load","number",{req:1,im:"decimal",loadUnit:1,ph:"0",check:vLoadIn,show:()=>!isMSB(),hint:()=>"Choose kW or HP; the other unit is shown alongside (1 HP = 0.746 kW)."+(S.appType==="LT"?" LT: up to 50 kW.":S.appType==="HT"?" HT/EHT: above 50 kW.":"")}),
+ /* The unit follows the tariff: HP for industrial and pumps, kW for domestic and commercial */
+ F("loadIn","Approximate Load Required","number",{req:1,im:"decimal",loadUnit:1,ph:"0",check:vLoadIn,show:()=>!isMSB(),hint:()=>"An approximate load is enough. BESCOM confirms it at the site inspection."+(isA()?" JVS: below 18 kW.":S.appType==="LT"?" LT: up to 50 kW (67 HP).":S.appType==="HT"?" HT/EHT: above 50 kW (67 HP).":"")}),
  /* Total Load: read-only, from the requested load */
- F("totalLoad","Total Load","ro",{value:()=>totalLoadText(),ph:"Filled from the requested load",hint:totalLoadHint,show:()=>!isMSB()}),
+ F("totalLoad","Total Load","ro",{value:()=>totalLoadText(),ph:"Filled from the approximate load",hint:totalLoadHint,show:()=>!isMSB()}),
  F("phase","Required Phase","select",{req:1,options:PHASES,show:()=>!isMSB(),dis:phaseLocked,check:v=>S.appType==="HT"?(v==="Three Phase"?null:"HT/EHT supply is Three Phase only."):phaseMsg(v,S.f.loadKw),hint:phaseHintNow}),
  /* Fixed by the phase, not editable: Three Phase 440 V, Single Phase 230 V */
  F("aeh","AEH / Non AEH Phase","select",{options:["AEH","Non AEH"],show:isA}),
@@ -1036,7 +1188,7 @@ const miscDefs=()=>[
 /* Desktop rows of Miscellaneous Details 1.
    JVS: Power Supply Required For · Type of Billing. Other: Power Supply Required For · Nature of Business, then Type of Billing. */
 function miscRows(){const d=miscDefs().map(x=>x.k==="psr"||x.k==="billing"||x.k==="nature"?{...x,wide:0}:x);
-  if(isA()){const aeh=d.filter(x=>x.k==="aeh");return brBefore([...d.filter(x=>x.k!=="aeh"),...aeh],["billing","pan","premise","locality","nature","loadIn","loadKw","aeh"]);}
+  if(isA()){const aeh=d.filter(x=>x.k==="aeh");return brBefore([...d.filter(x=>x.k!=="aeh"),...aeh],["billing","pan","premise","locality","nature","loadIn","aeh"]);}
   const nat=d.find(x=>x.k==="nature"),rest=d.filter(x=>x!==nat),i=rest.findIndex(x=>x.k==="psr");
   return brBefore([...rest.slice(0,i+1),nat,...rest.slice(i+1)],["billing","pan","premise","locality","loadIn"]);}
 const voltFor=ph=>ph==="Three Phase"?"440 V":ph==="Single Phase"?"230 V":"";
@@ -1044,15 +1196,18 @@ const HT_VOLTS=["11 kV","13.2 kV","33 kV","66 kV","110 kV","220 kV"];
 /* HT/EHT is always Three Phase; LT above 5 kW too */
 const phaseLocked=()=>S.appType==="HT"||wantsThree(S.f.loadKw);
 const phaseHintNow=()=>S.appType==="HT"?"🔒 HT/EHT supply is always Three Phase.":phaseHint(S.f.loadKw);
-/* Other form: Requested Load is typed in kW or HP (loadIn + loadU); loadKw always holds the kW value */
+/* The load is typed in the unit of the tariff (loadIn + loadU); loadKw always holds the kW value. Rows: c.loadIn + c.loadU, and c.load in kW. */
 const loadKwOf=(v,u)=>{const n=+v;return v!==""&&v!==undefined&&n>0?String(+((u==="HP"?n*KW_PER_HP:n)).toFixed(2)):"";};
-const loadConv=v=>{const u=S.f.loadU||"kW",n=+v;if(!(v!==""&&v!==undefined&&n>0))return u==="kW"?"= — HP":"= — kW";return u==="kW"?`= ${fmtA(n/KW_PER_HP)} HP`:`= ${fmtA(n*KW_PER_HP)} kW`;};
-function syncLoadIn(){if(!isA()&&S.f.loadKw&&(S.f.loadIn===undefined||S.f.loadIn==="")){S.f.loadIn=S.f.loadKw;S.f.loadU="kW";}}
+const loadConv=(v,u=S.f.loadU||"kW")=>{const n=+v;if(!(v!==""&&v!==undefined&&n>0))return u==="kW"?"= — HP":"= — kW";return u==="kW"?`= ${fmtA(n/KW_PER_HP)} HP`:`= ${fmtA(n*KW_PER_HP)} kW`;};
+function syncUnit(o,kwKey,u){const kw=+o[kwKey];
+  if(kw>0&&((o.loadU||"kW")!==u||o.loadIn===undefined||o.loadIn===""))o.loadIn=String(+(u==="HP"?kw/KW_PER_HP:kw).toFixed(2));o.loadU=u;}
+function syncLoadIn(){syncUnit(S.f,"loadKw",unitFor(S.f.psr));S.conns.forEach(c=>syncUnit(c,"load",unitFor(c.type)));}
 const vLoadIn=v=>vNum("Load",0.01,100000)(v)||vLoad(S.f.loadKw||"0");
 const totalLoad=()=>{const t=+S.f.loadKw||0;return t?String(+t.toFixed(2)):"";};
 const totalLoadKw=()=>isMSB()?msbLoad():totalLoad();
-const totalLoadText=()=>{const t=totalLoadKw();return t?t+" kW":"";};
-const totalLoadHint=()=>{const t=totalLoadKw();return t?hp(t):isMSB()?"Sum of the connection rows in Connection Address":"";};
+const inHp=()=>!isMSB()&&S.f.loadU==="HP";
+const totalLoadText=()=>{const t=totalLoadKw();return !t?"":inHp()?S.f.loadIn+" HP":t+" kW";};
+const totalLoadHint=()=>{const t=totalLoadKw();return t?(inHp()?`= ${fmtA(+t)} kW`:hp(t)):isMSB()?"Sum of the connection rows in Connection Address":"";};
 const latDefs=()=>[
  /* Taken from the geo-tagged photo (read-only then); typed only if the photo has no location */
  F("lat","Latitude","text",{req:1,ph:"12.9758 N",ro:()=>S.f.geoPhotoState==="ok",check:coordCheck("lat"),hint:()=>(S.f.geoPhotoState==="ok"?"From the geo-tagged photo · ":"")+coordHint("lat")}),
@@ -1065,52 +1220,54 @@ const minFloors=()=>S.f.stilt==="Yes"?0:1;
 const nFloors=()=>{const v=parseInt(S.f.nfl);return Math.min(MAX_FLOORS,Math.max(minFloors(),isNaN(v)?1:v));};
 const floorKeys=()=>[...(S.f.stilt==="Yes"?["fl_s"]:[]),...Array.from({length:nFloors()},(_,j)=>"fl_"+j)];
 function syncBuild(){
-  if(S.f.stilt!=="Yes"){delete S.f.fl_s;delete S.f.fl_sU;}
+  if(S.f.stilt!=="Yes")delete S.f.fl_s;
   const keys=floorKeys();S.f.floors=String(keys.length);
-  let t=0,ok=true;keys.forEach(k=>{const v=S.f[k];if(v===undefined||v===""||isNaN(+v)||+v<0){ok=false;return;}t+=(S.f[k+"U"]||"m²")==="m²"?+v:+v/SQFT;});
-  S.f.area=ok&&t>0?String(+t.toFixed(2)):"";S.f.areaU="m²";
+  let t=0,ok=true;keys.forEach(k=>{const v=S.f[k];if(v===undefined||v===""||isNaN(+v)||+v<0){ok=false;return;}t+=sqmOf(v);});
+  S.f.area=ok&&t>0?String(+t.toFixed(2)):""; /* m²: sum of the floors */
+  /* Final values in m², saved with the application */
+  S.f.areaSqm=Object.fromEntries([["siteArea",sqmOf(S.f.siteArea)],...keys.map(k=>[k,sqmOf(S.f[k])]),["total",+S.f.area||0]]);
 }
-function clearFloors(){Object.keys(S.f).forEach(k=>{if(/^fl_/.test(k)||k==="nfl")delete S.f[k];});}
-/* Older drafts, demo data and Temporary Account details have only a total: split it evenly over the floors (stilt row 0) */
+function clearFloors(){Object.keys(S.f).forEach(k=>{if(/^fl_/.test(k)||k==="nfl"||k==="areaIn")delete S.f[k];});}
+/* Older drafts, demo data and Temporary Account details have only a total (areaIn, in sq ft): split it evenly over the floors (stilt row 0) */
 function splitFloors(){
   if(Object.keys(S.f).some(k=>/^fl_\d/.test(k)))return;
-  const tot=+S.f.area,fl=parseInt(S.f.floors);if(!(tot>0)||!(fl>0))return;
-  const st=S.f.stilt==="Yes",n=Math.max(1,fl-(st?1:0)),u=S.f.areaU||"m²",per=Math.floor(tot/n*100)/100;
+  const tot=+S.f.areaIn,fl=parseInt(S.f.floors);if(!(tot>0)||!(fl>0))return;
+  const st=S.f.stilt==="Yes",n=Math.max(1,fl-(st?1:0)),per=Math.floor(tot/n*100)/100;
   S.f.nfl=String(n);
-  for(let j=0;j<n;j++){S.f["fl_"+j]=String(j<n-1?per:+(tot-per*(n-1)).toFixed(2));S.f["fl_"+j+"U"]=u;}
-  if(st){S.f.fl_s="0";S.f.fl_sU=u;}
+  for(let j=0;j<n;j++){S.f["fl_"+j]=String(j<n-1?per:+(tot-per*(n-1)).toFixed(2));}
+  if(st)S.f.fl_s="0";
   syncBuild();
 }
 /* Floor numbers: with a stilt floor, the stilt is Floor 1, then Floor 2, 3, ...; without one, the ground floor is Floor 1.
    Every floor added with + has its own Delete button. */
 const floorNo=j=>j+(S.f.stilt==="Yes"?2:1);
 const floorDefs=()=>floorKeys().map(k=>{
-  if(k==="fl_s")return F(k,"Built-up area: Floor 1 (Stilt floor)","number",{req:1,wide:1,im:"decimal",area:1,ph:"0",check:v=>vNum("Stilt floor area",0,100000000)(v),hint:"May be 0."});
+  if(k==="fl_s")return F(k,"Built-up area: Floor 1 (Stilt floor)","number",{req:1,wide:1,im:"decimal",area:1,ph:"0",check:v=>vNum("Stilt floor area",0,Infinity)(v),hint:"May be 0."});
   const j=+k.slice(3);
-  return F(k,"Built-up area: Floor "+floorNo(j)+(j||S.f.stilt==="Yes"?"":" (Ground floor)"),"number",{req:1,wide:1,im:"decimal",area:1,ph:"0",check:vArea("Built up area",k),
+  return F(k,"Built-up area: Floor "+floorNo(j)+(j||S.f.stilt==="Yes"?"":" (Ground floor)"),"number",{req:1,wide:1,im:"decimal",area:1,ph:"0",check:vArea("Built-up area"),
     addon:j>=minFloors()?`<button type="button" class="btn sm fdel" data-act="delFloor" data-j="${j}" title="Delete Floor ${floorNo(j)}" aria-label="Delete Floor ${floorNo(j)}">✕ Delete</button>`:""});});
-const areaTotalText=()=>S.f.area?`${fmtA(+S.f.area)} m² (= ${fmtA(+S.f.area*SQFT)} sq ft)`:"";
+const areaTotalText=()=>S.f.area?`${fmtA(+S.f.area)} m²`:"";
 const vPast=label=>v=>!/^\d{4}-\d{2}-\d{2}$/.test(v)?"Enter a valid date.":v>todayISO()?`${label} can't be in the future.`:v<"1900-01-01"?"Enter a valid date.":null;
 const CLAUSE43="<b>Self-declaration (KERC Conditions of Supply, Clause 43.00):</b> I declare that the building is constructed as per the Sanction Plan, and that the number of floors and the floor-wise built-up areas given above are correct. I understand that if any discrepancy is found during inspection, my application will be rejected or my connection disconnected at any stage, even after the supply has been sanctioned, under Clause 43.00 of the KERC Conditions of Supply.";
 /* Sanction Plan details are mandatory only when the Area of Site is more than 1200 sq ft */
-const SAN_SQFT=1200, sanReq=()=>m2Of("siteArea")*SQFT>SAN_SQFT+1e-6;
+const SAN_SQFT=1200, sanReq=()=>+S.f.siteArea>SAN_SQFT;
 const updSanReq=()=>{const on=sanReq();["sanNo","sanDate","sanAuth"].forEach(k=>{const l=document.querySelector(`label[for="f_${k}"]`);if(!l)return;const r=l.querySelector(".req");if(on&&!r)l.insertAdjacentHTML("beforeend",'<span class="req">*</span>');if(!on&&r){r.remove();const f=l.closest(".field");if(f&&!(S.f[k]||"").trim()){f.classList.remove("bad");const e=f.querySelector(".err");if(e)e.textContent="";}}});};
 const buildingDefs=()=>{syncBuild();return [
+ siteAreaDef(),
  F("stilt","Stilt Floor Available","select",{req:1,options:["Yes","No"],hint:"Yes: the stilt floor is Floor 1, then Floor 2, 3 and so on. No: the ground floor is Floor 1."}),
  ...floorDefs(),
  F("floors","Total No of Floors <small class=\"lblsub\">(Including Stilt floor)</small>","ro",{value:()=>S.f.floors||"",hint:"Counted from the floor rows."}),
- F("area","Total built up area","ro",{value:areaTotalText,ph:"Sum of the floor rows",check:()=>builtVsSite(),hint:()=>"Sum of the floor rows."+builtCapHint()}),
- siteAreaDef(),
+ F("area","Total Built-up Area","ro",{value:areaTotalText,ph:"Sum of the floor rows",hint:"Sum of the floor rows."}),
  F("sanNo","Sanction Plan Number","text",{req:sanReq,max:30,check:vCode("Sanction Plan Number",3,30)}),
  F("sanDate","Sanction Plan Date","date",{req:sanReq,check:vPast("Sanction Plan Date")}),
  F("sanAuth","Sanctioning Authority","text",{req:sanReq,max:100,ph:"BBMP, BDA, BMRDA, Gram Panchayat",check:vCompany(100)}),
  F("clause43",CLAUSE43,"check",{req:1,reqMsg:"Tick the self-declaration to continue."})];};
 function rBuilding(){const d=buildingDefs(),isFl=x=>/^fl_/.test(x.k),san=x=>/^san/.test(x.k);
-  return grid(d.filter(x=>x.k==="stilt"))+`<div class="floors" data-field="floorRows"><span class="flabel">Built up area of each floor</span>${grid(d.filter(isFl))}
+  return grid(d.filter(x=>x.k==="siteArea"))+grid(d.filter(x=>x.k==="stilt"))+`<div class="floors" data-field="floorRows"><span class="flabel">Built-up Area of each floor</span>${grid(d.filter(isFl))}
     <div class="floorbtns"><button type="button" class="addph" data-act="addFloor" title="Add built-up area for another floor" aria-label="Add built-up area for another floor" ${nFloors()>=MAX_FLOORS?"disabled":""}>+</button><span class="floorhint">Add built-up area for another floor</span></div></div>`
-    +grid(d.filter(x=>["floors","area","siteArea"].includes(x.k)))
+    +grid(d.filter(x=>["floors","area"].includes(x.k)))
     +`<h3 class="subh"><span>📐</span>Sanction Plan details</h3>${grid(d.filter(san))}<div class="panel decl" style="margin-top:14px">${grid(d.filter(x=>x.k==="clause43"))}</div>`;}
-const updBuild=()=>{syncBuild();const f=$("#f_floors"),a=$("#f_area");if(f)f.value=S.f.floors;if(a){a.value=areaTotalText();const h=a.closest(".field").querySelector(".hint");if(h)h.textContent="Sum of the floor rows."+builtCapHint();}};
+const updBuild=()=>{syncBuild();const f=$("#f_floors"),a=$("#f_area");if(f)f.value=S.f.floors;if(a)a.value=T(areaTotalText());};
 /* Type of Billing: under Power Supply Required For; for MSB (no such field) after the connection rows */
 const billingDef=()=>F("billing","Type of Billing","radio",{options:["Postpaid","Prepaid"],wide:1});
 /* MSB totals from the connection rows: load × number of connections with same details */
@@ -1120,6 +1277,10 @@ const msbTotalDefs=()=>[
  F("msbLoad","Total Load","ro",{value:()=>msbLoad()?msbLoad()+" kW":"",ph:"Sum of the connection rows",hint:()=>msbLoad()?hp(msbLoad()):"Load × no. of connections, for all rows"}),
  F("msbCount","Total number of connections","ro",{value:()=>String(msbCount()),hint:"Including connections with same details"})];
 const poleDef=()=>F("pole","Is any electric pole or an existing BESCOM meter available within 30 meters?","radio",{req:1,wide:1,options:["Yes","No"]});
+/* Someone who will be at the site when the BESCOM officer comes to inspect it */
+const siteContactDef=()=>F("sitePhone","Alternate Site Contact Number","tel",{req:1,im:"tel",max:12,ph:"9876543210",
+  check:v=>vPhone(/^0/.test(v)?"LandLine":"Mobile")(v)||(v.replace(/[\s-]/g,"")===(S.f.phone||"").replace(/[\s-]/g,"")?"Use a number different from the applicant's.":null),
+  hint:"Person available at the site for field inspection."});
 const locDefs=()=>[...latDefs(),...officeDefs(),poleDef(),...(isMSB()?[billingDef()]:[])];
 /* ---------- Place search: OpenStreetMap Nominatim, limited to Karnataka. Runs on Search or Enter only. ---------- */
 const KA_VIEWBOX="74.0,18.5,78.6,11.5"; /* west,north,east,south */
@@ -1133,41 +1294,8 @@ async function geoSearch(q){
 /* Results list: outside BESCOM's service area is shown but can't be chosen */
 const resList=(list,act)=>list&&list.length?`<ul class="lres" role="list">${list.map(r=>`<li><button type="button" ${act?`data-act="${act}"`:""} data-la="${r.la}" data-lo="${r.lo}" data-name="${esc(r.name)}" ${r.ok?"":"disabled"}>${esc(r.name)}${r.ok?"":' <span class="mp-bad">Outside BESCOM\'s service area</span>'}</button></li>`).join("")}</ul>`:"";
 const fmtLat=la=>Math.abs(la).toFixed(6)+(la<0?" S":" N"), fmtLng=lo=>Math.abs(lo).toFixed(6)+(lo<0?" W":" E");
-/* LEC details: no field is mandatory; values entered are still format-checked */
-const lecDefs=()=>[
- F("lecName","LEC Name","text",{max:80,check:vName(2,80),hint:"Licensed Electrical Contractor"}),
- F("lecLic","License No","text",{max:20,check:vCode("License No",4,20)}),
- F("lecClass","Contractor Class","text",{max:10,ph:"A, B or C",check:v=>/^[A-Za-z0-9 -]{1,10}$/.test(v)?null:"Enter the class, for example A, B or C."}),
- F("lecExp","License Expiration Date","date",{check:vFuture("The licence expiry date")}),
- F("lecPermit","Supervisor Permit No","text",{max:20,check:vCode("Supervisor Permit No",4,20)}),
- F("lecPermitTo","Permit Valid Upto","date",{check:vFuture("The permit validity date")})];
-/* Collapsed sections that open on click; open state is kept while typing (UI.open) */
-const m2Ok=()=>!checkDefs(misc2Defs()).length;
-function rLecMisc2(){const o=UI.open||(UI.open={});
-  const part=(id,title,tag,body)=>`<div class="coll ${o[id]?"open":""}"><button type="button" class="collh" data-act="tgl" data-v="${id}" aria-expanded="${!!o[id]}" aria-controls="cb_${id}"><span>${title}</span>${tag}<span class="chev" aria-hidden="true">▾</span></button><div class="collb" id="cb_${id}" ${o[id]?"":"hidden"}>${body}</div></div>`;
-  return `<p class="note" style="margin-top:0">Select a section to open it.</p>`
-    +part("lec","LEC Details","",`<p class="note" style="margin:0 0 6px">No LEC field is mandatory. What you enter is checked for format.</p>${grid(brBefore(lecDefs(),["lecExp"]))}`)
-    +part("m2","Miscellaneous Details 2",`<span class="tag ${m2Ok()?"ok":"warn"}" id="m2tag">${m2Ok()?"✓ Done":"Required"}</span>`,grid(inRows(misc2Defs(),[["occupation","dob"],["relType","relName"],["voterId","voterAuth"],["neighbour","instNo"],["siteType","ownType"],["waterSrc"],["taxPayer"],["licObtained"],["boardInst"],["bodyName"],["powerGen"],["powerGenCap"]])));}
-/* Save & Next / Submit: a collapsed section with an error is opened */
-function openForErrors(errs){const o=UI.open||(UI.open={}),lk=lecDefs().map(d=>d.k),mk=misc2Defs().map(d=>d.k);let ch=false;
-  errs.forEach(([k])=>{if(lk.includes(k)&&!o.lec){o.lec=ch=true;}if(mk.includes(k)&&!o.m2){o.m2=ch=true;}});return ch;}
-/* Area of Site: Building Details (Misc. Details 1) in both forms */
-const siteAreaDef=()=>F("siteArea","Area of Site","number",{req:1,im:"decimal",area:1,ph:"0",check:vArea("Site area","siteArea"),hint:()=>"Choose m² or sq ft; the other unit is shown alongside."+siteCapHint()});
-const misc2Defs=()=>[
- F("occupation","Occupation Designation","text",{max:60,check:vText(60)}),F("relType","Relation Type","text",{max:30,ph:"Father, Spouse",check:vName(2,30)}),
- F("relName","Relation Name","text",{max:60,check:vName(2,60),req:()=>!!S.f.relType}),F("dob","Date of Birth","date",{check:vDob}),
- F("neighbour","Neighbouring Installation","text",{max:20,check:vCode("Neighbouring Installation",3,20)}),F("instNo","Installation No","text",{max:20,check:vCode("Installation No",3,20)}),
- F("voterId","Voter ID No","text",{max:10,ph:"ABC1234567",check:v=>vEpic(v)||idMatch("Voter's ID","Voter ID No",v)}),F("voterAuth","Voter ID Issuing Authority","text",{max:80,check:vText(80),req:()=>!!S.f.voterId}),
- F("siteType","Site Type","text",{max:40,check:vText(40)}),F("ownType","Ownership Type","text",{max:40,check:vText(40)}),
- F("waterSrc","If IP Set Water Source","text",{max:40,check:vText(40)}),
- F("taxPayer","Is an Income Tax/Professional Tax payer/Employee of State Government Central Board/University/Aided Education institutions","radio",{options:["NO","YES"],wide:1}),
- F("licObtained","License/Permit Obtained","radio",{options:["NO","YES"]}),
- F("boardInst","Board/University/Aided Educational Institute","radio",{options:["NO","YES"]}),
- F("bodyName","Name of The Respective Body/Institution","text",{wide:1,max:100,check:vCompany(100),req:()=>S.f.boardInst==="YES",
-   hint:()=>S.f.boardInst==="YES"?"Required because Board/University/Aided Educational Institute is YES.":""}),
- /* HT/EHT only */
- F("powerGen","Power Generation Capacity","radio",{options:["NO","YES"],show:()=>S.appType==="HT"}),
- F("powerGenCap","Power Generation Capacity","number",{req:1,im:"decimal",unit:"kW",check:vNum("Generation capacity",0.01,100000),show:()=>S.appType==="HT"&&S.f.powerGen==="YES"})];
+/* Site Area comes first in Building Details, then the built-up area of each floor. The two are not compared with each other. */
+const siteAreaDef=()=>F("siteArea","Site Area","number",{req:1,im:"decimal",area:1,ph:"0",check:vArea("Site area")});
 /* Multiple Connection (JVS) and MC/MSB (Other): + adds more phone numbers (stored as xphone0, xphone1, ...) */
 const multiPhones=()=>isMSB();
 const allPhones=skip=>["phone",...Array.from({length:S.xpn||0},(_,j)=>"xphone"+j)].filter(k=>k!==skip).map(k=>(S.f[k]||"").replace(/[\s-]/g,"")).filter(Boolean);
@@ -1308,7 +1436,7 @@ const JVS_TERMS=`<h4>Eligibility for New Connection</h4>
 <p>If the application is rejected due to non-compliance of the above eligibility criteria/ any modification requested with respect to the Load, Tariff &amp; Name will not be considered and subjected to rejection of application then except registration &amp; GST amount all other deposits viz., MSD, AISD and Non-revenue charges viz., SLC and ASLC shall be refunded and all the other charges shall be forfeited.</p>
 <p>If applicant is not desirous of availing power supply and has not executed the agreement, the Licensee shall refund the amounts after deducting the 10% of total amount as per clause 4.03 Note of KERC.</p>`;
 const jvsTermsDef=()=>F("jvsTerms","I have read and agree to the Terms and Conditions for Account Registration","check",{req:1,reqMsg:"Tick the box to agree to the Terms and Conditions."});
-const rJvsTerms=()=>`<h3 class="subh" style="margin-top:0"><span>📜</span>Eligibility and Terms and Conditions</h3><div class="jvsterms" tabindex="0" role="region" aria-label="Eligibility for New Connection">${JVS_TERMS}</div>${grid([jvsTermsDef()])}`;
+const rJvsTerms=()=>`<h3 class="subh" style="margin-top:0"><span>📜</span>Eligibility and Terms and Conditions</h3><div class="jvsterms" tabindex="0" role="region" aria-label="Eligibility for New Connection">${LANG==="kn"?`<div lang="kn">${JVS_TERMS_KN}</div>`:JVS_TERMS}</div>${grid([jvsTermsDef()])}`;
 function rApp(){
   let h=rType();
   if(!S.appType)return h;
@@ -1347,14 +1475,14 @@ function rLocation(part){
   const rows=S.conns.map((c,i)=>`<div class="rrow" data-row="${i}">
     <label class="full" style="display:flex;gap:6px;align-items:center"><input type="radio" name="primary" data-act="primary" data-i="${i}" ${S.primary===i?"checked":""} ${dis} aria-label="Primary connection row ${i+1}"><span class="lbl" style="display:inline">Primary</span></label>
     <div class="full"><span class="lbl">Connection Type *</span><select data-c="type" data-i="${i}" aria-label="Connection Type" ${dis}>${opt(isA()?JVS_CONN_TYPES:MSB_TYPES,c.type)}</select></div>
-    <div><span class="lbl">${isA()?"Load *":"Load in KW *"}</span>${isA()?`<select data-c="load" data-i="${i}" aria-label="Load" ${lkC?"disabled":""}>${opt(JVS_LOADS,c.load,loadLabel)}</select>`:`<input type="number" min="0" step="any" inputmode="decimal" data-c="load" data-i="${i}" value="${esc(c.load)}" aria-label="Load in KW" ${lkC?"readonly":""}>`}<span class="hpline" id="convc_${i}">${convText("hp",c.load)}</span></div>
+    <div><span class="lbl">Approximate Load Required *</span><div class="ubox"><input type="number" min="0" step="any" inputmode="decimal" data-c="load" data-i="${i}" value="${esc(c.loadIn??"")}" placeholder="0" aria-label="Approximate Load Required in ${c.loadU||"kW"}" ${lkC?"readonly":""}><span class="unit">${c.loadU||"kW"}</span></div><span class="hpline" id="convc_${i}">${loadConv(c.loadIn,c.loadU)}</span></div>
     <div><span class="lbl">Phase *</span><select data-c="phase" data-i="${i}" aria-label="Phase" ${dis||(wantsThree(c.load)?"disabled":"")} ${wantsThree(c.load)?`title="Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW"`:""}>${opt(PHASES,c.phase)}</select></div>
     <div><span class="lbl">Required Voltage</span><input type="text" class="fixed1" data-vc="${i}" value="${esc(voltFor(c.phase))}" placeholder="From the phase" readonly aria-label="Required Voltage (from the phase)"></div>
     <div><span class="lbl">No. of connections with same details</span>${S.primary===i?`<input type="number" data-c="count" data-i="${i}" value="1" readonly class="fixed1" aria-label="No. of connections with same details: fixed at 1 for the primary connection" title="Fixed at 1 for the primary connection"><span class="hpline">Fixed at 1 for the primary</span>`:`<input type="number" min="1" inputmode="numeric" data-c="count" data-i="${i}" value="${esc(c.count)}" placeholder="1" aria-label="No. of connections with same details" ${lkC?"readonly":""}>`}</div>
     <div style="text-align:right">${lkC?"":`<button class="btn sm" data-act="delConn" data-i="${i}" aria-label="Delete row ${i+1}" ${S.conns.length<2?"disabled":""}>✕</button>`}</div></div>`).join("");
-  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockWith("conns"):""} ${fibtn("conns")}</span>${fipanel("conns","The primary connection is the main connection of the application. Its type sets the tariff: the Nature of Business/Activity options in Miscellaneous Details 1 follow it. Select Primary on one row. No. with same details is fixed at 1 for the primary connection; add another row for more connections with the same details.")}
+  return `<div class="field" data-field="conns" style="margin-top:14px"><span class="flabel">Connections — please select a primary connection<span class="req">*</span>${lkC?lockWith("conns"):""} ${fibtn("conns")}</span>${fipanel("conns","The primary connection is the main connection of the application. Its type sets the tariff: the Nature of Business/Activity options in Power Supply & Building Details follow it. Select Primary on one row. No. with same details is fixed at 1 for the primary connection; add another row for more connections with the same details.")}
    ${S.f.meters?`<p class="note" style="margin:2px 0 8px">Meter connections required: <b>${S.f.meters}</b> · in the rows: <b>${connTotal()}</b>${connTotal()===+S.f.meters?" ✓":""}</p>`:""}
-   <div class="rows conn"><div class="rhead"><span>Primary</span><span>Connection Type *</span><span>${isA()?"Load *":"Load in KW *"}</span><span>Phase *</span><span>Required Voltage</span><span>No. of connections with same details</span><span></span></div>${rows}</div>
+   <div class="rows conn"><div class="rhead"><span>Primary</span><span>Connection Type *</span><span>Approximate Load Required *</span><span>Phase *</span><span>Required Voltage</span><span>No. of connections with same details</span><span></span></div>${rows}</div>
    <div class="err"></div></div>${lkC?"":`<div class="sf" style="justify-content:flex-start;margin-top:10px"><button class="btn sm" data-act="addConn">+ Add connection</button></div>`}`+grid([...msbTotalDefs(),BR,billingDef()]);
 }
 /* ---------- Meter stock at the Section Office ----------
@@ -1401,7 +1529,7 @@ function estimate(){const kw=+totalLoadKw()||0;if(!kw)return null;const n=isMSB(
     ["Service Line Charges",R.slPerKw*kw,`${inr(R.slPerKw)} per kW × ${kw} kW`]].map(([t,a,b])=>[t,Math.round(a*100)/100,b]);
   return {kw,rows,total:rows.reduce((s,r)=>s+r[1],0)};}
 function rEstimate(after){const e=estimate();
-  if(!e)return `<div class="panel est"><h3>💰 Estimated charges</h3><p class="note" style="margin:0">Enter the Requested Load in Miscellaneous Details 1${isMSB()?" (or the connection rows in Connection Address)":""} to see the estimated charges.</p></div>`;
+  if(!e)return `<div class="panel est"><h3>💰 Estimated charges</h3><p class="note" style="margin:0">Enter the Approximate Load Required in Power Supply & Building Details${isMSB()?" (or the connection rows in Connection Address)":""} to see the estimated charges.</p></div>`;
   return `<div class="panel est"><h3>💰 Estimated charges <span class="tbd">sample rates</span></h3>
    <p class="note" style="margin:0 0 8px">For a total load of <b>${e.kw} kW</b>. ${after?"Pay the New Connection fee within 7 working days.":"Review these charges before you submit. After submission, the fee must be paid within 7 working days."}</p>
    <table class="esttab"><thead><tr><th>Type of Charge</th><th>Amount (Charges Amount)</th><th class="num">Amount in Rs.</th></tr></thead><tbody>
@@ -1443,15 +1571,14 @@ function reviewRows(defs){return defs.filter(d=>!(d.show&&!d.show())&&d.type!=="
   let lb=plain(d.label);if(d.type==="check"&&lb.length>100&&lb.includes(":"))lb=lb.slice(0,lb.indexOf(":")); /* long declarations: their title only */
   return [lb,v===undefined||v===""?"":String(v)];}).filter(r=>r[1]);}
 function reviewCards(){
-  const conns=isMSB()?S.conns.map((c,i)=>[`Connection ${i+1}${S.primary===i?" (primary)":""}`,[c.type,c.load?c.load+" kW":"",c.phase,voltFor(c.phase),c.count?"× "+c.count:""].filter(Boolean).join(" · ")]):[];
+  const conns=isMSB()?S.conns.map((c,i)=>[`Connection ${i+1}${S.primary===i?" (primary)":""}`,[c.type,c.load?(c.loadU==="HP"?`${c.loadIn} HP (${c.load} kW)`:c.load+" kW"):"",c.phase,voltFor(c.phase),c.count?"× "+c.count:""].filter(Boolean).join(" · ")]):[];
   const cards=[
    [0,[["Verified by",S.ekyc?S.ekyc.name:""],["Date and time",S.ekyc?S.ekyc.at:""]].filter(r=>r[1])],
    [SEC_APP,[["Number of meter connections",S.f.meters],["Application type",typeLabel()],["Business / Personal",S.holder],["Connection",S.term],["Temporary Account Id",S.tempDetails?S.f.tempId:S.tempSkipped?"Skipped":""]].filter(r=>r[1])],
    [SEC_APPL,reviewRows(personDefs()).map(r=>r[0]==="Phone Number"&&isVerified("phone")||r[0]==="Email ID"&&isVerified("email")?[r[0],r[1]+" (✓ verified by OTP)"]:r)],
-   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),...supplyDefs(),poleDef()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs()]):[])]],
+   [SEC_LOC,[...reviewRows([...latDefs(),...officeDefs(),...supplyDefs(),poleDef(),siteContactDef()]),...conns,...(isMSB()?reviewRows([billingDef(),...msbTotalDefs()]):[])]],
    [SEC_CONTACT,S.f.c_same?[["Contact address","Same as the Connection Address"]]:reviewRows(corrDefs())],
    [SEC_MISC,reviewRows([...miscDefs(),...buildingDefs()])],
-   [6,[...reviewRows(lecDefs()),...reviewRows(misc2Defs())]],
    [SEC_DOCS,DOCS.map(d=>[d.name,files[d.k]?files[d.k].name:""]).filter(r=>r[1])]];
   return cards.filter(([i])=>!hiddenStep(i));}
 function rReview(){const cards=reviewCards();
@@ -1471,9 +1598,9 @@ const SECS=[
  {r:rPersonalStep,v:vPersonal,sum:()=>[S.holder==="Business"?S.f.company:S.f.applicantName,S.f.email].filter(Boolean).join(" · ")},
  {r:rSupply,v:vSupply,sum:()=>[[S.f.s_taluk,S.f.s_district,S.f.s_pin].filter(Boolean).join(", "),S.f.section?`${S.f.section} (${soNo(S.f.section)})`:""].filter(Boolean).join(" · ")},
  {r:rContact,v:()=>checkDefs(corrDefs()),sum:()=>S.f.c_same?"Same as Connection Address":[S.f.c_a1,S.f.c_city,S.f.c_state].filter(Boolean).join(", ")},
- {r:()=>grid(miscRows())+`<h3 class="subh"><span>🏢</span>Building Details</h3>${rBuilding()}`+rMeter(),v:()=>checkDefs([...miscDefs(),...buildingDefs()]),sum:()=>[isMSB()?"":LABEL(S.f.psr),totalLoad()?totalLoad()+" KW":""].filter(Boolean).join(" · ")},
- {r:rLecMisc2,v:()=>[...checkDefs(lecDefs()),...checkDefs(misc2Defs())],sum:()=>S.f.lecName||"LEC not provided"},
- {defs:misc2Defs,sum:()=>""}, /* shown inside step 6 */
+ {r:()=>grid(miscRows())+`<h3 class="subh"><span>🏢</span>Building Details</h3>${rBuilding()}`+rMeter(),v:()=>checkDefs([...miscDefs(),...buildingDefs()]),sum:()=>[isMSB()?"":LABEL(S.f.psr||""),totalLoadText()].filter(Boolean).join(" · ")},
+ {defs:()=>[],sum:()=>""}, /* removed step, never shown */
+ {defs:()=>[],sum:()=>""}, /* removed step, never shown */
  {r:rDocs,v:vDocs,sum:()=>`${DOCS.filter(d=>files[d.k]).length} of ${DOCS.length} uploaded`},
  {r:rReview,v:()=>[...(S.f.declare?[]:[["declare","Tick the box to agree to the Declaration before submitting."]]),...(S.f.ownDisclaimer?[]:[["ownDisclaimer","Tick the box to accept the Ownership Disclaimer."]])],sum:()=>S.f.declare&&S.f.ownDisclaimer?"Declaration accepted":""}];
 
@@ -1506,10 +1633,10 @@ const vRefresh=k=>{const el=document.getElementById("vr_"+k);if(el)el.innerHTML=
 /* Personal Details */
 function rPersonalStep(){return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. You can change any of them, except the Applicant Name and Phone Number.</div>`:""}${rPersonal()}`;}
 /* Connection Address: geo-tagged photo first, then address (and MC/MSB connections). Building details are in Miscellaneous Details 1. */
-function vSupply(){return [...checkDefs(supplyDefs()),...vLocation()];}
+function vSupply(){return [...checkDefs([...supplyDefs(),siteContactDef()]),...vLocation()];}
 function rSupply(){
   return `${S.tempDetails?`<div class="banner info" style="margin:0 0 14px">Details fetched from Temporary Account <b>${esc(S.tempDetails["Account Id"])}</b>. You can change any of them, except the Applicant Name and Phone Number.</div>`:""}<h3 class="subh" style="margin-top:0"><span>📍</span>Connection location</h3><div class="locwrap">${rLocation("top")}</div>
-   <h3 class="subh"><span>⚡</span>Connection Address</h3>${grid(inRows([...supplyDefs(),poleDef()],[["s_a1"],["s_a2"],["s_pin","s_taluk","s_city"],["s_district","s_state","s_country"],["pole"]]))}
+   <h3 class="subh"><span>⚡</span>Connection Address</h3>${grid(inRows([...supplyDefs(),poleDef(),siteContactDef()],[["s_a1"],["s_a2"],["s_pin","s_taluk","s_city"],["s_district","s_state","s_country"],["pole"],["sitePhone"]]))}
    ${isMSB()?`<h3 class="subh"><span>🔌</span>Connections</h3>${rLocation("conns")}`:""}`;
 }
 /* Contact Address is its own step, right after the applicant and address step */
@@ -1567,7 +1694,6 @@ function refreshHeads(){
   const dn=isDone(S.step);el.classList.toggle("done",dn);
   el.querySelector(".num").textContent=dn?"✓":stepPos(S.step)+1;
   const t=el.querySelector(".sh .tag.ok");if(t)t.hidden=!dn;
-  const m=document.getElementById("m2tag");if(m){const ok=m2Ok();m.className="tag "+(ok?"ok":"warn");m.textContent=ok?"✓ Done":"Required";}
 }
 function renderAll(){
   if(S.submitted)return renderDone();
@@ -1604,7 +1730,6 @@ function renderDone(){
 
 /* ---------- Errors ---------- */
 function showErrors(i,errs){
-  if(i===6&&!isA()&&openForErrors(errs))renderSec(6);
   const sec=$("#sec-"+i); if(!sec)return;
   sec.querySelectorAll(".field.bad").forEach(f=>f.classList.remove("bad"));
   const ban=sec.querySelector(".banner.err");
@@ -1627,18 +1752,20 @@ function after(i,all){save();all?renderAll():(renderSec(i),refreshHeads());}
 const DEMO_ON=new URLSearchParams(location.search).get("demo")!=="0";
 const DEMO_BASE={gender:"Male",email:"demo.applicant@example.com",phType:"Mobile",phone:"9876543210",idType:"PAN",idNum:"ABCDE1234F",
   lat:"13.046000 N",lng:"77.548000 E",s_pin:"560013",s_district:"Bengaluru Urban",s_taluk:"Bengaluru North",s_city:"Bengaluru",
-  s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",stilt:"No",floors:"2",area:"120",areaU:"m²",
+  s_a1:"No. 12, 3rd Cross, HMT Layout",s_a2:"Near Jalahalli Cross",stilt:"No",floors:"2",areaIn:"1300",
   c_same:"Yes",c_country:"India",c_state:"Karnataka",c_pin:"560013",c_district:"Bengaluru Urban",c_taluk:"Bengaluru North",c_city:"Bengaluru",
   c_a1:"No. 12, 3rd Cross, HMT Layout",c_a2:"Near Jalahalli Cross",billing:"Postpaid",premise:"BDA - Bengaluru Development Authority",locality:"Jalahalli",
-  lecName:"Demo Electricals",lecLic:"LIC12345",lecClass:"A",lecExp:"2028-03-31",siteArea:"200",siteAreaU:"m²",
-  pole:"Yes",sanNo:"BBMP/AD/0123/2024",sanDate:"2024-06-15",sanAuth:"BBMP",clause43:true};
+  siteArea:"2400",
+  pole:"Yes",sitePhone:"9900112233",sanNo:"BBMP/AD/0123/2024",sanDate:"2024-06-15",sanAuth:"BBMP",clause43:true};
 const DEMOS={
   domestic:{label:"Domestic LT1 · 3 kW",note:"Personal · Single Phase allowed",appType:"LT",holder:"Personal",name:"Ravi Kumar",
     f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V"}},
   commercial:{label:"Commercial LT3 · 10 kW",note:"Business · Three Phase locked",appType:"LT",holder:"Business",name:"Anita Rao",
-    f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",area:"300"}},
+    f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",areaIn:"3200"}},
+  industrial:{label:"Industrial LT5 · 10 HP",note:"Business · load in HP",appType:"LT",holder:"Business",name:"Mohan Das",
+    f:{psr:"Industrial - LT5",nature:"Welding",loadKw:"7.46",phase:"Three Phase",volt:"440 V",company:"Demo Fabricators Pvt Ltd",signatory:"Mohan Das"}},
   msb:{label:"MC/MSB · 4 connections",note:"Permanent · connection rows",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
-    f:{nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",floors:"4",area:"450",siteArea:"300",xphone0:"9845098450"},xpn:1,
+    f:{nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",floors:"4",areaIn:"4800",siteArea:"3200",xphone0:"9845098450"},xpn:1,
     conns:[{type:"Domestic - LT1",load:"3",phase:"Single Phase",volt:"230 V",count:"1"},{type:"Domestic - LT1",load:"3",phase:"Single Phase",volt:"230 V",count:"2"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"1"}]},
   errors:{label:"Errors case",note:"Wrong values, to see the error messages",appType:"LT",holder:"Personal",name:"Test Errors",
     f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"8",phase:"Single Phase",volt:"230 V",phone:"12345",idNum:"ABCDE1234",email:"not-an-email",
@@ -1648,11 +1775,11 @@ const DEMOS_JVS={
   domestic:{label:"Domestic LT1 · 3 kW",note:"Single Connection · Personal · Single Phase allowed",appType:"LT",holder:"Personal",name:"Ravi Kumar",
     f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",aeh:"AEH"}},
   commercial:{label:"Commercial LT3 · 10 kW",note:"Single Connection · Business · Three Phase locked",appType:"LT",holder:"Business",name:"Anita Rao",
-    f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",area:"300",aeh:"Non AEH"}},
+    f:{psr:"Commercial - LT3",nature:"All Offices-LT3",loadKw:"10",phase:"Three Phase",volt:"440 V",company:"Demo Traders Pvt Ltd",signatory:"Anita Rao",floors:"3",areaIn:"3200",aeh:"Non AEH"}},
   evc:{label:"EVC Station LT6C · 15 kW",note:"Single Connection · Business · Three Phase locked",appType:"LT",holder:"Business",name:"Kiran Shetty",
     f:{psr:"EVC-Station-LT6C",nature:"Electric Vehicle Charging Station-LT6C",loadKw:"15",phase:"Three Phase",volt:"440 V",company:"Demo EV Charge Pvt Ltd",signatory:"Kiran Shetty",aeh:"Non AEH"}},
   msb:{label:"Multiple Connection · 3 connections",note:"Connection rows · 16 kW total",appType:"MCMSB",holder:"Personal",name:"Suresh Gowda",
-    f:{nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",floors:"3",area:"300",aeh:"Non AEH",xphone0:"9845098450"},xpn:1,
+    f:{nature:"Dhobis-LT1",loadKw:"3",phase:"Single Phase",volt:"230 V",floors:"3",areaIn:"3200",aeh:"Non AEH",xphone0:"9845098450"},xpn:1,
     conns:[{type:"Domestic - LT1",load:"3",phase:"Single Phase",volt:"230 V",count:"1"},{type:"Domestic - LT1",load:"3",phase:"Single Phase",volt:"230 V",count:"1"},{type:"Commercial - LT3",load:"10",phase:"Three Phase",volt:"440 V",count:"1"}]},
   errors:{label:"Errors case",note:"Wrong values, to see the error messages",appType:"LT",holder:"Personal",name:"Test Errors",
     f:{psr:"Domestic-LT1",nature:"Dhobis-LT1",loadKw:"",phase:"Single Phase",volt:"230 V",phone:"12345",idNum:"ABCDE1234",email:"not-an-email",
@@ -1729,7 +1856,7 @@ function setType(v){
     if(isA()&&!S.tempDetails){S.term="";S.tempSkipped=false;}
     /* HT/EHT: Three Phase, voltage from the HT list */
     if(v==="HT"){S.f.phase="Three Phase";if(S.f.volt&&!HT_VOLTS.includes(S.f.volt))delete S.f.volt;}else if(wasHT)S.f.volt=voltFor(S.f.phase);
-    fixPsr();}
+    fixPsr();syncLoadIn();}
   if(v)UI.info=v; /* eligibility details follow the selected type */
 }
 /* Meter count: JVS 1 = Single, 2+ = Multiple Connection. Other: 2+ = MC/MSB; back to 1 clears MC/MSB. */
@@ -1737,12 +1864,13 @@ function setMeters(m){S.f.meters=m;
   if(m){const n=+m;if(isA())setType(n>1?"MCMSB":"LT");else if(n>1)setType("MCMSB");else if(S.appType==="MCMSB")setType("");}
   after(SEC_APP,true);}
 const A={
+  lang(el){setLang(el.dataset.v);},
   demo(el){fillDemo(el.dataset.v);},
   manual(){downloadPdf("New-Connection-User-Manual-DEMO.pdf","User Manual / Guide - New Connection Application",["This is a demo placeholder file.","The full user manual will be added here."]);},
   openEkyc(){S.ekycOpen=true;after(0)},
   toggleAadhaar(b){const inp=$("#f_aadhaar");const show=inp.type==="password";inp.type=show?"text":"password";b.textContent=show?"Hide":"Show";},
-  speak(){if(!("speechSynthesis" in window))return alert("Audio is not supported in this browser.");speechSynthesis.cancel();
-    speechSynthesis.speak(new SpeechSynthesisUtterance("I consent to share my Aadhaar details for e-KYC or Yes or No authentication with U I D A I."));},
+  speak(){if(!("speechSynthesis" in window))return alert(T("Audio is not supported in this browser."));speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(LANG==="kn"?"ಯುಐಡಿಎಐ ಜೊತೆ ಇ-ಕೆವೈಸಿ ಅಥವಾ ಹೌದು/ಇಲ್ಲ ದೃಢೀಕರಣಕ್ಕಾಗಿ ನನ್ನ ಆಧಾರ್ ವಿವರಗಳನ್ನು ಹಂಚಿಕೊಳ್ಳಲು ನಾನು ಸಮ್ಮತಿಸುತ್ತೇನೆ.":"I consent to share my Aadhaar details for e-KYC or Yes or No authentication with U I D A I.");u.lang=LANG==="kn"?"kn-IN":"en-IN";speechSynthesis.speak(u);},
   sendOtp(){const e=ekycPre();if(e.length)return showErrors(0,e);S.otpSent=true;S.otpUntil=Date.now()+120000;S.f.otp="";after(0);setTimeout(()=>$("#f_otp")?.focus(),50);},
   capture(b){b.disabled=true;b.textContent="Capturing…";setTimeout(()=>{S.f.bioCaptured=S.f.authMode;after(0)},900);},
   ekycSubmit(){const e=ekycPre();
@@ -1758,7 +1886,7 @@ const A={
     const v=el.dataset.v;if(!typeAllowed(v))return;
     setType(v);after(1,true);},
   pickCount(el){setMeters(el.dataset.v==="1"?"1":(+S.f.meters>1?S.f.meters:"2"));},
-  pickTerm(el){if(S.term!==el.dataset.v){S.term=el.dataset.v;if(S.term==="Temporary"){clearTempData();S.tempSkipped=false;}fixPsr();}after(SEC_APP,true);},
+  pickTerm(el){if(S.term!==el.dataset.v){S.term=el.dataset.v;if(S.term==="Temporary"){clearTempData();S.tempSkipped=false;}fixPsr();syncLoadIn();}after(SEC_APP,true);},
   getDetails(){const id=(S.f.tempId||"").trim();if(!id)return showErrors(SEC_APP,[["tempId","Enter a Temporary Account Id, or select Skip."]]);{const m=vCode("Temporary Account Id",6,20)(id);if(m)return showErrors(SEC_APP,[["tempId",m]]);}
     /* SAMPLE lookup: replace with the call to the temporary-account service */
     const rec=tempRecord(id), name=rec.f.applicantName, phone=rec.f.phone;
@@ -1770,7 +1898,7 @@ const A={
     S.f.geoPhotoState="";geofence();S.tempKeys.push("subdiv","section");
     if(isMSB()||isA())S.term="Permanent";
     if(isMSB())S.f.meters=String(connTotal()); /* the meter count follows the fetched connection rows */
-    normalize();S.tempKeys.push(...Object.keys(S.f).filter(k=>/^(fl_|nfl$|loadIn$|loadU$)/.test(k)));
+    normalize();S.tempKeys.push(...Object.keys(S.f).filter(k=>/^(fl_|nfl$|loadIn$|loadU$|areaIn$)/.test(k)));
     after(SEC_APP);},
   /* Skip: no Temporary Account Id. MC/MSB stays Permanent.
      The applicant first confirms the connection type the application will go ahead as. */
@@ -1789,11 +1917,10 @@ const A={
   delPhone(el){const j=+el.dataset.j,n=S.xpn||0;for(let x=j;x<n-1;x++)S.f["xphone"+x]=S.f["xphone"+(x+1)];delete S.f["xphone"+(n-1)];S.xpn=n-1;save();renderSec(S.step);},
   addFloor(){if(nFloors()>=MAX_FLOORS)return;S.f.nfl=String(nFloors()+1);after(SEC_MISC);document.getElementById("f_fl_"+(nFloors()-1))?.focus();},
   delFloor(b){const n=nFloors(),j=b&&b.dataset&&b.dataset.j!==undefined?+b.dataset.j:n-1;if(n<=minFloors()||j<minFloors()||j>=n)return;
-    for(let i=j;i<n-1;i++)["","U"].forEach(u=>{const v=S.f["fl_"+(i+1)+u];if(v===undefined)delete S.f["fl_"+i+u];else S.f["fl_"+i+u]=v;});
-    delete S.f["fl_"+(n-1)];delete S.f["fl_"+(n-1)+"U"];S.f.nfl=String(n-1);after(SEC_MISC);
+    for(let i=j;i<n-1;i++){const v=S.f["fl_"+(i+1)];if(v===undefined)delete S.f["fl_"+i];else S.f["fl_"+i]=v;}
+    delete S.f["fl_"+(n-1)];S.f.nfl=String(n-1);after(SEC_MISC);
     (document.getElementById("f_fl_"+Math.min(j,n-2))||document.querySelector('[data-act="addFloor"]'))?.focus();},
-  tgl(el){const o=UI.open||(UI.open={}),v=el.dataset.v;o[v]=!o[v];renderSec(S.step);document.querySelector(`.collh[data-v="${v}"]`)?.focus({preventScroll:true});},
-  addConn(){S.conns.push({type:"",load:"",phase:"",volt:"",count:""});after(SEC_LOC);renderSec(SEC_MISC);},
+  addConn(){S.conns.push({type:"",load:"",loadU:"kW",phase:"",volt:"",count:""});after(SEC_LOC);renderSec(SEC_MISC);},
   delConn(el){const i=+el.dataset.i;S.conns.splice(i,1);if(S.primary>=S.conns.length)S.primary=0;else if(S.primary>i)S.primary--;after(SEC_LOC);renderSec(SEC_MISC);},
   mapPick(b){openMapPicker(b);},
   async locSearch(){const q=(UI.locq||"").trim();
@@ -1806,9 +1933,9 @@ const A={
     S.f.lat=fmtLat(la);S.f.lng=fmtLng(lo);S.f.geoPhotoState="";geofence();
     UI.locRes=null;UI.locMsg="✓ Location set to "+esc(el.dataset.name||"")+". Check it on the map if needed.";
     after(SEC_LOC);renderSec(SEC_MISC);refreshHeads();},
-  geo(b){if(!navigator.geolocation)return alert("Location is not available in this browser.");b.textContent="Locating…";
+  geo(b){if(!navigator.geolocation)return alert(T("Location is not available in this browser."));b.textContent="Locating…";
     navigator.geolocation.getCurrentPosition(p=>{S.f.lat=p.coords.latitude.toFixed(6);S.f.lng=p.coords.longitude.toFixed(6);geofence();after(SEC_LOC);renderSec(SEC_MISC);},
-      ()=>{b.textContent="⌖ Use my current location";alert("Couldn't get your location. Enter it by hand.");},{timeout:10000});},
+      ()=>{b.textContent="⌖ Use my current location";alert(T("Couldn't get your location. Enter it by hand."));},{timeout:10000});},
   delDoc(el){const k=el.dataset.k;delete files[k];delete docErr[k];if(k==="geoPhoto"){S.f.geoPhotoState="";renderSec(SEC_LOC);}renderSec(SEC_DOCS);if(S.step!==SEC_DOCS)renderSec(S.step);},
   /* Save & Next: check this step, then move on */
   next(){const e=validate(S.step);if(e.length)return showErrors(S.step,e);const v=visSteps();goTo(v[Math.min(v.length-1,stepPos(S.step)+1)]);},
@@ -1832,7 +1959,7 @@ const A={
   saveDraft(){save();const m=document.querySelector("#sec-"+S.step+" .savemsg");const t=new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
     const nf=Object.keys(files).length;
     if(m)m.innerHTML=`✓ Saved at ${t}. You can close this page and finish later.`+(nf?` <span class="hint">Uploaded documents are not kept in the draft; attach them again when you return.</span>`:"");},
-  startOver(){if(!confirm("Clear this application and start over?"))return;localStorage.removeItem(DRAFT_KEY);location.reload();}
+  startOver(){if(!confirm(T("Clear this application and start over?")))return;localStorage.removeItem(DRAFT_KEY);location.reload();}
 };
 function ekycPre(){const e=[];const ad=(S.f.aadhaar||"").replace(/\s/g,"");if(!/^[2-9]\d{11}$/.test(ad))e.push(["aadhaar","Enter a valid 12-digit Aadhaar number. It can't start with 0 or 1."]);else if(!verhoeff(ad))e.push(["aadhaar","This Aadhaar number isn't valid. Check the digits and try again."]);
   if(!S.f.consent)e.push(["consent","Give consent to continue."]);if(!S.f.authMode)e.push(["authMode","Choose a mode of authentication."]);return e;}
@@ -2001,9 +2128,9 @@ main.addEventListener("keydown",e=>{const t=e.target;if(e.key==="Enter"&&t.datas
 main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   if(t.dataset.q){UI[t.dataset.q]=t.value;return;}
   if(t.dataset.vk){t.value=t.value.replace(/\D/g,"");return;}
-  if(t.dataset.c!==undefined){S.conns[+t.dataset.i][t.dataset.c]=t.value;clearErr(t);if(t.dataset.c==="load"){const h=document.getElementById("convc_"+t.dataset.i);if(h)h.textContent=convText("hp",t.value);
+  if(t.dataset.c!==undefined){const rc=S.conns[+t.dataset.i];if(t.dataset.c==="load"){rc.loadIn=t.value;rc.load=loadKwOf(t.value,rc.loadU);}else rc[t.dataset.c]=t.value;clearErr(t);if(t.dataset.c==="load"){const h=document.getElementById("convc_"+t.dataset.i);if(h)h.textContent=loadConv(t.value,rc.loadU);
       /* load above 5 kW: this row is fixed to Three Phase */
-      const c=S.conns[+t.dataset.i],w=wantsThree(t.value),row=t.closest(".rrow"),ps=row&&row.querySelector('select[data-c="phase"]');
+      const c=S.conns[+t.dataset.i],w=wantsThree(c.load),row=t.closest(".rrow"),ps=row&&row.querySelector('select[data-c="phase"]');
       if(w&&c.phase!=="Three Phase"){c.phase="Three Phase";c.volt=voltFor(c.phase);UI.phaseAuto=true;
         if(ps)ps.value="Three Phase";const vi=row&&row.querySelector("[data-vc]");if(vi)vi.value=c.volt;}
       if(ps&&!tempLocked("conns")&&ps.disabled!==w){ps.disabled=w;ps.title=w?`Fixed to Three Phase for loads above ${THREE_PHASE_DEFAULT_KW} kW`:"";UI.phaseAuto=true;}}
@@ -2026,7 +2153,7 @@ main.addEventListener("input",e=>{const t=e.target,k=t.dataset.k;
   if(k==="otp"&&/^\d{6}$/.test(t.value))clearErr(t);
   if(k==="lat"||k==="lng"){const h=t.closest(".field").querySelector(".hint");if(h)h.textContent=coordHint(k);}
   const cv=document.getElementById("conv_"+k);if(cv)cv.textContent=convText(cv.dataset.conv,t.value);
-  if(/^fl_/.test(k))updBuild();
+  if(/^fl_|^siteArea$/.test(k))updBuild();
   if(k==="siteArea")updSanReq();
   if(k==="s_pin"&&/^\d{6}$/.test(t.value)&&!BESCOM_PINS.includes(t.value.slice(0,3))){save();return showErrors(+t.closest("section").dataset.i,[[k,"This pincode is outside BESCOM's service area."]]);}
   if((k==="s_pin"||k==="c_pin"&&cKA())&&pinLookup(k.slice(0,2))){save();const sec=t.closest("section");return renderSec(+sec.dataset.i);}
@@ -2036,8 +2163,9 @@ main.addEventListener("change",e=>{const t=e.target,sec=t.closest("section"),i=s
   if(t.dataset.act==="primary"){S.primary=+t.dataset.i;save();return renderSec(i);}
   /* after a load entry switched the phase: refresh hints and the meter stock panel */
   if(UI.phaseAuto&&(t.dataset.k==="loadKw"||t.dataset.k==="loadIn"||t.dataset.c==="load")){UI.phaseAuto=false;save();renderSec(i);if(i!==SEC_MISC)renderSec(SEC_MISC);return;}
-  if(t.dataset.c==="load"&&t.tagName==="SELECT"){const c=S.conns[+t.dataset.i];c.load=t.value;if(wantsThree(t.value)){c.phase="Three Phase";c.volt=voltFor(c.phase);}save();renderSec(i);renderSec(SEC_MISC);return;}
-  if(t.dataset.c!==undefined){S.conns[+t.dataset.i][t.dataset.c]=t.value;save();if(t.dataset.c==="phase")S.conns[+t.dataset.i].volt=voltFor(t.value);if(t.dataset.c==="type"||t.dataset.c==="phase")renderSec(i);if(t.dataset.c==="count"&&isA())renderSec(i);if(["phase","count"].includes(t.dataset.c))renderSec(SEC_MISC);return;}
+  if(t.dataset.c==="load"){save();return;} /* stored while typing */
+  if(t.dataset.c==="type"){S.conns[+t.dataset.i].type=t.value;syncLoadIn();fixPsr();save();return renderSec(i);}
+  if(t.dataset.c!==undefined){S.conns[+t.dataset.i][t.dataset.c]=t.value;save();if(t.dataset.c==="phase")S.conns[+t.dataset.i].volt=voltFor(t.value);if(t.dataset.c==="phase")renderSec(i);if(t.dataset.c==="count"&&isA())renderSec(i);if(["phase","count"].includes(t.dataset.c))renderSec(SEC_MISC);return;}
   if(t.dataset.doc)return pickDoc(t.dataset.doc,t.files[0]);
   if(t.dataset.geo)return pickDoc("geoPhoto",t.files[0]);
   const k=t.dataset.k;if(!k)return;
@@ -2056,10 +2184,8 @@ main.addEventListener("change",e=>{const t=e.target,sec=t.closest("section"),i=s
   if(k==="section")S.f.geoAuto=false;
   if(["subdiv","section"].includes(k)&&i!==SEC_MISC)renderSec(SEC_MISC);
   if(k==="authMode"){S.otpSent=false;S.f.bioCaptured="";}
-  if(k==="loadU"){const kw=+S.f.loadKw;if(kw>0)S.f.loadIn=String(+(t.value==="HP"?kw/KW_PER_HP:kw).toFixed(2));}
-  if(/^(area|siteArea|fl_\w+)U$/.test(k)){const b=k.slice(0,-1),n=+S.f[b];if(n>0)S.f[b]=String(+(t.value==="sq ft"?n*SQFT:n/SQFT).toFixed(2));}
   if(k==="phase")S.f.volt=voltFor(t.value);
-  if(k==="loadKw"&&wantsThree(t.value)){S.f.phase="Three Phase";S.f.volt=voltFor(S.f.phase);}
+  if(k==="psr")syncLoadIn(); /* load unit follows the tariff: HP or kW */
   if(k==="psr"&&!isA()&&!PAN_CATS.includes(S.f.psr))delete S.f.pan;
   if(S.f.nature&&!natureOptions().includes(S.f.nature))delete S.f.nature;
   save();renderSec(i);});
@@ -2070,7 +2196,7 @@ main.addEventListener("input",queueHeads);
 main.addEventListener("change",queueHeads);
 /* Check a field as soon as the applicant leaves it (format errors only; empty
    required fields are reported at Submit so the form doesn't nag while filling) */
-const allDefs=()=>[...personDefs(),...supplyDefs(),...corrDefs(),...latDefs(),...officeDefs(),...buildingDefs(),...miscDefs(),...lecDefs(),...misc2Defs()];
+const allDefs=()=>[...personDefs(),...supplyDefs(),siteContactDef(),...corrDefs(),...latDefs(),...officeDefs(),...buildingDefs(),...miscDefs()];
 main.addEventListener("focusout",e=>{const t=e.target,k=t.dataset&&t.dataset.k;
   if(t.dataset&&t.dataset.c==="load"||t.dataset&&t.dataset.c==="count"){const sec=t.closest("section");if(!sec)return;
     const errs=vLocation().filter(x=>x[0]==="conns"&&/Row \d+ (load|:)/.test(x[1]));const f=t.closest(".field");
@@ -2103,7 +2229,7 @@ setInterval(()=>{const el=$("#otpTimer");if(!el||!S.otpSent)return;const left=Ma
   if(left>0)el.textContent=`Resend OTP in ${left} seconds`;else if(!el.querySelector("button"))el.innerHTML=`<button class="btn sm" data-act="sendOtp">Resend OTP</button>`;},1000);
 
 document.getElementById("optSw").innerHTML=["A","B"].map(o=>`<a href="${optUrl(o)}" ${OPT===o?'aria-current="page"':""}>${OPT_NAME[o]}</a>`).join("");
-document.getElementById("optBadge").textContent=OPT_NAME[OPT];document.title="Application for New Connection – "+OPT_NAME[OPT];
+document.getElementById("optBadge").textContent=OPT_NAME[OPT];applyLang();
 if(DEMO_ON)document.querySelector("header.top").insertAdjacentHTML("afterend",rDemoBar());
 /* Fit each box to what it can hold: dropdowns to their longest option, fixed-length entries to their maximum length,
    read-only boxes to their value. Free-text boxes (names, addresses, email) keep the caps set in the CSS. */
@@ -2132,7 +2258,7 @@ function fitFields(){
 let fitQ=0;const fitSoon=()=>{if(!fitQ){fitQ=1;queueMicrotask(()=>{fitQ=0;fitFields();});}};
 new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("input",fitSoon);document.addEventListener("change",fitSoon);
-load();normalize();renderAll();fitFields();
+load();normalize();renderAll();if(LANG==="kn")trTree(document.body);fitFields();
 </script>
 </body>
 </html>
